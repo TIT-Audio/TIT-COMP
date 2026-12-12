@@ -74,7 +74,7 @@ inline void constrain (Settings& s) noexcept
         case VCA:
             s.attackMs = snapLog (s.attackMs, vcaA, 6); s.releaseMs = snapLog (s.releaseMs, vcaR, 4);
             s.ratio = snapLog (s.ratio, vcaRat, 3);
-            s.knee = s.ratio < 3.0 ? 17.6 : (s.ratio < 7.0 ? 9.6 : 4.2);   // medido: la rodilla depende del boton de ratio (2:1 ancha, 10:1 casi dura)
+            s.knee = s.ratio < 3.0 ? 31.7 : (s.ratio < 7.0 ? 12.8 : 0.7);   // medido en el SSL G de Waves (7 curvas, error 0.25 dB): la rodilla depende del boton de ratio (2:1 muy ancha, 10:1 dura)
             s.holdMs = 0.0; break;
         case FET:
         case FETB:
@@ -340,11 +340,11 @@ inline double gainReductionDb (double x, const Settings& s) noexcept
         return std::clamp (gr, 0.0, std::max (0.0, s.range));
     }
     double R = std::max (1.0, s.ratio);
-    if (s.mode == VCA) R = s.ratio < 3.0 ? 1.76 : (s.ratio < 7.0 ? 2.06 : 3.74);   // medido: pendiente efectiva de los botones 2/4/10
+    if (s.mode == VCA) R = s.ratio < 3.0 ? 2.54 : (s.ratio < 7.0 ? 3.47 : 7.49);   // medido en el SSL G de Waves: pendiente efectiva de los botones 2/4/10
     if (s.mode == FET) R = std::pow (R, 1.1);    // FET (LN) medido: la pendiente efectiva de los botones 4/8/12/20 sube a ~5/10/15/27:1   // medido en el VCA bus: ratio 2/4/10 se comporta como ~1.8/3.3/7
     double thr = s.thr;
     if (s.mode == VCA)
-        thr *= s.ratio < 3.0 ? 1.54 : (s.ratio < 7.0 ? 1.139 : 0.807);   // medido: el umbral efectivo se desplaza con el boton de ratio (las curvas se cruzan en ~8 dB de reduccion a 0 dBFS)
+        thr = (s.ratio < 3.0 ? -25.45 : (s.ratio < 7.0 ? -23.83 : -21.23)) + 1.489 * std::clamp (s.thr, -15.0, 15.0);   // medido: umbral efectivo = base del boton de ratio + 1.489 dB por unidad del mando (-15..+15)
     if (s.mode == FET || s.mode == FETB)
     {   // FET medido (LN y Rev A): al subir el boton de ratio (4/8/12/20) el umbral efectivo sube ~0/2.9/3.8/5.3 dB
         static const double rx[] = { 4.0, 8.0, 12.0, 20.0 }, ry[] = { 0.0, 2.9, 3.8, 5.3 };
