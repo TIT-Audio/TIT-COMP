@@ -175,7 +175,8 @@ void TitCompProcessor::processCore (juce::dsp::AudioBlock<float>& m, juce::dsp::
     const double aDA = std::exp (-1.0 / (dt.atkMs * 0.001 * osFs));
     const double aDR = std::exp (-1.0 / (dt.relMs * 0.001 * osFs));
     const Coefs cc = makeCoefs (s, osFs);
-    const double opRipA = std::exp (-1.0 / (0.3e-3 * osFs));
+    const double opRipA = std::exp (-1.0 / ((s.mode == VCA ? 1.0e-3 : 0.3e-3) * osFs));
+    const double opRipK = s.mode == VCA ? 0.15 : 0.06;
     const double slRipA = 1.0 - std::exp (-1.0 / (0.1e-3 * osFs));
 
     const int dlen = (int) delayBuf[0].size();
@@ -207,11 +208,11 @@ void TitCompProcessor::processCore (juce::dsp::AudioBlock<float>& m, juce::dsp::
                 slRip[(size_t) ch] += slRipA * (gr - slRip[(size_t) ch]);
                 e += 0.04 * (slRip[(size_t) ch] - e);
             }
-            if (s.mode == OPTO)
-            {   // la celula opto deja pasar un 6 % de la reduccion instantanea (detector rapido de 0.3 ms): da el 3er armonico al comprimir medido (-37 dB a 100 Hz, -50 a 1 kHz, -60 a 5 kHz con Peak Reduction alto)
+            if (s.mode == OPTO || s.mode == VCA)
+            {   // detector rapido que deja pasar parte de la reduccion instantanea (3er armonico al comprimir): OPTO 0.3 ms/6 % (-37 / -50 / -60 dB a 100 Hz / 1 kHz / 5 kHz), VCA 1 ms/15 % (-35 / -53 / -66 dB a nivel medio)
                 const double px = (double) sc.getSample (ch, i);
                 opRip[(size_t) ch] = opRipA * opRip[(size_t) ch] + (1.0 - opRipA) * px * px;
-                e += 0.06 * (gainReductionDb (10.0 * std::log10 (opRip[(size_t) ch] + 1.0e-12) + dt.offsetDb, s) - e);
+                e += opRipK * (gainReductionDb (10.0 * std::log10 (opRip[(size_t) ch] + 1.0e-12) + dt.offsetDb, s) - e);
             }
             grLast = std::max (grLast, e); grBoost = std::max (grBoost, -e);
 
