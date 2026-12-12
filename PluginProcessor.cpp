@@ -82,7 +82,7 @@ void TitCompProcessor::prepareToPlay (double sampleRate, int)
     delayPos = 0;
     for (auto& b : bal) b.reset();
     for (auto& c : colorTimbre) c.reset();
-    det = { 0.0, 0.0 }; slRip = { 0.0, 0.0 }; opRip = { 0.0, 0.0 };
+    det = { 0.0, 0.0 }; slRip = { 0.0, 0.0 }; opRip = { 0.0, 0.0 }; opRip2 = { 0.0, 0.0 };
     for (auto& pe : peakEst) pe.reset();
     scBuf.setSize (2, kChunk);
     lastOutGain = juce::Decibels::decibelsToGain (P (apvts, "out"));
@@ -175,8 +175,8 @@ void TitCompProcessor::processCore (juce::dsp::AudioBlock<float>& m, juce::dsp::
     const double aDA = std::exp (-1.0 / (dt.atkMs * 0.001 * osFs));
     const double aDR = std::exp (-1.0 / (dt.relMs * 0.001 * osFs));
     const Coefs cc = makeCoefs (s, osFs);
-    const double opRipA = std::exp (-1.0 / ((s.mode == VCA ? 1.0e-3 : 0.3e-3) * osFs));
-    const double opRipK = s.mode == VCA ? 0.15 : 0.06;
+    const double opRipA = std::exp (-1.0 / ((s.mode == VCA ? 1.0e-3 : s.mode == AP ? 1.5e-3 : 0.3e-3) * osFs));
+    const double opRipK = s.mode == VCA ? 0.15 : s.mode == AP ? 0.02 : 0.06;
     const double slRipA = 1.0 - std::exp (-1.0 / (0.1e-3 * osFs));
 
     const int dlen = (int) delayBuf[0].size();
@@ -208,11 +208,13 @@ void TitCompProcessor::processCore (juce::dsp::AudioBlock<float>& m, juce::dsp::
                 slRip[(size_t) ch] += slRipA * (gr - slRip[(size_t) ch]);
                 e += 0.04 * (slRip[(size_t) ch] - e);
             }
-            if (s.mode == OPTO || s.mode == VCA)
-            {   // detector rapido que deja pasar parte de la reduccion instantanea (3er armonico al comprimir): OPTO 0.3 ms/6 % (-37 / -50 / -60 dB a 100 Hz / 1 kHz / 5 kHz), VCA 1 ms/15 % (-35 / -53 / -66 dB a nivel medio)
+            if (s.mode == OPTO || s.mode == VCA || s.mode == AP)
+            {   // detector rapido que deja pasar parte de la reduccion instantanea (3er armonico al comprimir): OPTO 0.3 ms/6 % (-37 / -50 / -60 dB a 100 Hz / 1 kHz / 5 kHz), VCA 1 ms/15 % (-35 / -53 / -66 dB a nivel medio), AP 2 polos de 1.5 ms/2 % (-53 / -92 / -117 dB)
                 const double px = (double) sc.getSample (ch, i);
                 opRip[(size_t) ch] = opRipA * opRip[(size_t) ch] + (1.0 - opRipA) * px * px;
-                e += opRipK * (gainReductionDb (10.0 * std::log10 (opRip[(size_t) ch] + 1.0e-12) + dt.offsetDb, s) - e);
+                double rp = opRip[(size_t) ch];
+                if (s.mode == AP) { opRip2[(size_t) ch] = opRipA * opRip2[(size_t) ch] + (1.0 - opRipA) * rp; rp = opRip2[(size_t) ch]; }   // API: filtro de 2 polos (3er armonico cae ~40 dB de 100 Hz a 1 kHz)
+                e += opRipK * (gainReductionDb (10.0 * std::log10 (rp + 1.0e-12) + dt.offsetDb, s) - e);
             }
             grLast = std::max (grLast, e); grBoost = std::max (grBoost, -e);
 
