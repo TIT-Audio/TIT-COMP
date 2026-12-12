@@ -167,7 +167,7 @@ inline double colorPre (const Settings& s, double x) noexcept
     if (! s.color) return x;
     switch (s.mode)
     {
-        case VARI: return x + 0.0025 * s.colA * x * x - 0.0089 * s.colA * s.colA * x * x * x;   // polinomio estático de la célula de ganancia (independiente de la frecuencia)
+        case VARI: return x + 0.009 * s.colA * x * x - 0.113 * s.colA * s.colA * x * x * x;   // polinomio estático de la célula de ganancia (independiente de la frecuencia); medido con Input Gain 0 y ~10: a 0 dBFS con Input Gain 0 el 2º armónico da -47 dB y el 3º -30 dB
         case FET:  return x + 0.0015 * x * x;                                                 // 2º armónico referido a la entrada (-62.5 dB a 0 dBFS, sube 1 dB/dB; entre el valor sin compresión y el comprimiendo)
         case FETB: return x + 0.0020 * x * x;                                                 // -60 dB a 0 dBFS
         default:   return x;
