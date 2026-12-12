@@ -5,7 +5,7 @@
 
 namespace titc
 {
-enum Mode { Clean = 0, VCA, FET, FETB, OPTO, VARI, MU, DXX, DIG, UP, SL, NumModes };
+enum Mode { Clean = 0, VCA, FET, FETB, OPTO, VARI, MU, DXX, DIG, UP, SL, AP, NumModes };
 
 struct Settings
 {
@@ -28,6 +28,9 @@ struct Settings
     bool   color = true;              // saturación / timbre medido de cada compresor original (siempre activo en los modos analógicos; Clean, TIT DIGITAL y UPWARD no añaden nada)
     double slThr = -10.0, slRatio = 4.0;   // SL TIT: Threshold (escala del mando, -20..+10) y Ratio (1.5..100 = inf)
     bool   slFast = false;                 // SL TIT: Fast Attack
+    double apThr = -15.0, apRatio = 4.0;   // AP TIT: Threshold (escala del mando, -20..+10) y Ratio (1.5..100 = inf)
+    int    apKnee = 0;                     // AP TIT: Knee 0 hard / 1 med / 2 soft
+    bool   apLoud = false, apOld = false;  // AP TIT: Thrust (med / loud) y Type (new / old)
     double colA = 1.0;                // variable-mu: ganancia lineal de entrada tras Input Gain (1 = a fondo), la fija derive()
     double vShift = 0.0;              // variable-mu: desplazamiento (dB) del nivel que ve la curva de reducción por Input Gain, lo fija derive()
 };
@@ -47,6 +50,7 @@ inline ModeLocks locksFor (int mode) noexcept
         case MU:   return { true,  true,  true,  true,  true,  false };   // TIT MU: mandos propios (Attack y Recovery de 0 a 10)
         case DXX:  return { true,  true,  true,  true,  true,  false };   // DXX TIT: Threshold, Compression y Output Gain; ataque/release dependientes del programa (fijos)
         case SL:   return { true,  false, true,  true,  true,  false };   // SL TIT: ataque = interruptor Fast Attack; release libre; ratio y umbral propios
+        case AP:   return { false, false, true,  true,  true,  false };   // AP TIT: ataque y release libres; ratio, umbral y rodilla propios
         case UP:   return { false, false, false, false, false, false };   // UPWARD: todo libre (sin Auto Release)
         default:   return { false, false, false, false, false, true  };   // Clean y TIT DIGITAL: libres, con Auto Release
     }
@@ -91,6 +95,10 @@ inline void constrain (Settings& s) noexcept
         case SL:
             s.slThr = std::clamp (s.slThr, -20.0, 10.0); s.slRatio = std::clamp (s.slRatio, 1.5, 100.0); s.releaseMs = std::clamp (s.releaseMs, 100.0, 4000.0);
             s.attackMs = s.slFast ? 1.5 : 44.0; s.ratio = s.slRatio; s.knee = 0.0; s.holdMs = 0.0; break;
+        case AP:
+            s.apThr = std::clamp (s.apThr, -20.0, 10.0); s.apRatio = std::clamp (s.apRatio, 1.5, 100.0); s.apKnee = std::clamp (s.apKnee, 0, 2);
+            s.attackMs = std::clamp (s.attackMs, 0.03, 30.0); s.releaseMs = std::clamp (s.releaseMs, 50.0, 3000.0);
+            s.ratio = s.apRatio; s.knee = 0.0; s.holdMs = 0.0; break;
         default: break;
     }
 }
@@ -143,6 +151,8 @@ inline void derive (Settings& s) noexcept
         }
         case DXX:   // compresor VCA de referencia medido: Threshold en dBFS directo (knob .01..3 V: -58.3..-8.7 dBFS, 1 = -18.26); Output Gain -20..+20
             s.makeupDb = std::clamp (s.outParam, -20.0, 20.0); break;
+        case AP:    // compresor de bus API medido: umbral efectivo = mando - 23.7 dB; Thrust loud lo baja 5.2 dB, Type old 3.8 dB; Output -24..+24
+            s.thr = s.apThr - 23.7 - (s.apLoud ? 5.2 : 0.0) - (s.apOld ? 3.8 : 0.0); s.makeupDb = std::clamp (s.outParam, -24.0, 24.0); break;
         case SL:    // compresor del canal SSL medido: el umbral (inicio de la reduccion) cae ~23 dB por debajo del valor del mando; Make Up 0..24 dB
             s.thr = s.slThr - 23.0; s.makeupDb = std::clamp (s.outParam, 0.0, 24.0); break;
         default: break;
@@ -295,6 +305,16 @@ inline double gainReductionDb (double x, const Settings& s) noexcept
         else                          boost = under * (1.0 - 1.0 / R);
         return -std::clamp (boost, 0.0, std::max (0.0, s.range));
     }
+    if (s.mode == AP)
+    {   // compresor de bus API medido (rodilla dura / media / suave, Type new / old): pendiente efectiva ~0.955 (new) o ~0.547 (old) de la ideal; la rodilla es una parabola
+        const double m = (s.apOld ? 0.547 : 0.955) * (1.0 - 1.0 / std::max (1.0, s.ratio)), W = s.apKnee == 2 ? 20.0 : (s.apKnee == 1 ? 10.0 : 0.0), over = x - s.thr;
+        double gr;
+        if (W < 0.01)                         gr = over <= 0.0 ? 0.0 : m * over;
+        else if (2.0 * over < -W)             gr = 0.0;
+        else if (2.0 * std::abs (over) <= W)  gr = m * (over + 0.5 * W) * (over + 0.5 * W) / (2.0 * W);
+        else                                  gr = m * over;
+        return std::clamp (gr, 0.0, std::max (0.0, s.range));
+    }
     if (s.mode == SL)
     {   // compresor del canal SSL (medido dB a dB con el Ratio en 1.8 / 3.7 / inf): la reducción depende solo de cuánto se pasa la señal del inicio de la reducción
         static const double ox[] = { 0.0, 1.0, 5.0, 9.0, 13.0, 17.0, 21.0, 25.0, 29.0, 31.0, 45.0, 60.0 };
@@ -348,6 +368,7 @@ inline DetectorTimes detectorFor (int mode) noexcept
         case VARI: return { 1.0, 20.0, 0.39 };   // medido: la reducción no depende de la frecuencia (31 Hz..12 kHz); detector de pico con subida de 1 ms y bajada de 20 ms
         case MU:   return { 1.0, 1.0,  3.01 };
         case DXX:  return { 35.0, 35.0, 3.01 };   // compresor VCA RMS de referencia: detector RMS verdadero (~35 ms en potencia); el ataque dependiente del salto y el release de ~125 dB/s salen de aqui
+        case AP:
         case SL:   return { 1.0, 1.0,  3.01 };    // detector rapido; los tiempos los da la balistica
         default:   return { 0.05, 5.0,  0.0 };
     }

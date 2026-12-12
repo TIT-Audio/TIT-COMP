@@ -117,7 +117,8 @@ TitCompEditor::TitCompEditor (TitCompProcessor& p) : AudioProcessorEditor (&p), 
     presetMenuBtn.onClick = [this] { showPresetMenu(); };
     refreshPresets();
     addAndMakeVisible (listenBtn); addAndMakeVisible (autoGainBtn); addAndMakeVisible (autoThrBtn); addAndMakeVisible (autoBtn); addAndMakeVisible (onBtn); addAndMakeVisible (deleteBtn);
-    addChildComponent (fastBtn);
+    addChildComponent (fastBtn); addChildComponent (loudBtn); addChildComponent (oldBtn); addChildComponent (kneeBtn);
+    kneeBtn.onClick = [this] { const int k = (juce::roundToInt (proc.apvts.getRawParameterValue ("apknee")->load()) + 1) % 3; setParamGesture ("apknee", (float) k); };
     autoGainBtn.setTooltip (tr ("Autogain: iguala el nivel de salida al de entrada", "Autogain: matches the output level to the input level"));
     autoThrBtn.setTooltip (tr ("Auto Thr: el Threshold se mide respecto al nivel medio de la senal", "Auto Thr: the Threshold is relative to the average signal level"));
     for (auto* b : { &abBtn, &undoBtn, &redoBtn }) addAndMakeVisible (*b);
@@ -138,6 +139,8 @@ TitCompEditor::TitCompEditor (TitCompProcessor& p) : AudioProcessorEditor (&p), 
     autoGainAtt = std::make_unique<ButtonAtt> (proc.apvts, "autogain", autoGainBtn);
     autoThrAtt  = std::make_unique<ButtonAtt> (proc.apvts, "autothr", autoThrBtn);
     fastAtt     = std::make_unique<ButtonAtt> (proc.apvts, "slfast", fastBtn);
+    loudAtt     = std::make_unique<ButtonAtt> (proc.apvts, "aploud", loudBtn);
+    oldAtt      = std::make_unique<ButtonAtt> (proc.apvts, "apold", oldBtn);
 
     deleteBtn.onClick = [this] { deleteBand (selected); };
 
@@ -319,7 +322,8 @@ void TitCompEditor::applyModePreset (int mode)
         { 4.0,  0.0, 16.0, 100.0, 0.0 },   // DXX TIT
         { 4.0,  0.0, 10.0, 120.0, 0.0 },   // TIT DIGITAL (rodilla infinita fija)
         { 2.0, 10.0, 10.0, 200.0, 0.0 },   // UPWARD TIT
-        { 4.0,  0.0, 44.0, 600.0, 0.0 }    // SL TIT (el ataque lo da Fast Attack)
+        { 4.0,  0.0, 44.0, 600.0, 0.0 },   // SL TIT (el ataque lo da Fast Attack)
+        { 4.0,  0.0,  1.0, 200.0, 0.0 }    // AP TIT
     };
     if (mode < Clean || mode >= NumModes) return;
     setParamGesture ("out", 0.f);
@@ -333,6 +337,7 @@ void TitCompEditor::applyModePreset (int mode)
     if (mode == DXX) { setParamGesture ("thr", -18.26f); setParamGesture ("dxcomp", 4.f); setParamGesture ("mix", 100.f); }
     if (mode == VARI) { setParamGesture ("vin", 20.f); setParamGesture ("vthr", 8.f); setParamGesture ("mix", 100.f); }
     if (mode == UP) { setParamGesture ("thr", -40.f); setParamGesture ("range", 12.f); setParamGesture ("mix", 100.f); setParamGesture ("link", 100.f); }
+    if (mode == AP) { setParamGesture ("apthr", -15.f); setParamGesture ("apratio", 4.f); setParamGesture ("apknee", 0.f); setParamGesture ("aploud", 0.f); setParamGesture ("apold", 0.f); }
     if (mode == SL) { setParamGesture ("slthr", -10.f); setParamGesture ("slratio", 4.f); setParamGesture ("slfast", 0.f); }
     const auto& p = presets[mode];
     setParamGesture ("ratio",   (float) p.ratio);
@@ -356,6 +361,7 @@ static std::vector<SlotSpec> slotSpecs (int mode)
         case MU:   return { { "mutrim", "Input Trim", 0 }, { "muthr", "Threshold", 0 }, { "muatt", "Attack", 7 }, { "murec", "Recovery", 8 },
                             { "mumk", "Make Up", 0 }, { "mufilt", "Filter", 0 }, { "mix", "Mix", 0 }, { "link", "Stereo Link", 0 } };
         case DXX:  return { { "thr", "Threshold", 0 }, { "dxcomp", "Compression", 9 }, { "out", "Output Gain", 0 }, { "mix", "Mix", 0 } };
+        case AP:   return { { "apthr", "Threshold", 0 }, { "attack", "Attack", 0 }, { "apratio", "Ratio", 9 }, { "release", "Release", 5 }, { "out", "Output", 0 } };
         case SL:   return { { "slthr", "Threshold", 0 }, { "slratio", "Ratio", 9 }, { "release", "Release", 5 }, { "out", "Make Up", 0 } };
         case UP:   return { { "thr", "Threshold", 0 }, { "ratio", "Ratio", 0 }, { "knee", "Knee", 0 }, { "attack", "Attack", 0 },
                             { "release", "Release", 0 }, { "hold", "Hold", 0 }, { "look", "Lookahead", 0 }, { "range", "Max Boost", 0 } };
@@ -391,6 +397,7 @@ void TitCompEditor::configureSlots (int mode)
             else if (mode == FET || mode == FETB) { if (id == "attack") { k.s.lo = 0.02; k.s.hi = 0.8; }  if (id == "release") { k.s.lo = 50.0; k.s.hi = 1100.0; }  if (id == "ratio") { k.s.lo = 4.0; k.s.hi = 20.0; } }
             else if (mode == DXX) { if (id == "thr") { k.s.lo = -58.3; k.s.hi = -8.7; }  if (id == "out") { k.s.lo = -20.0; k.s.hi = 20.0; } }
             else if (mode == VARI) { if (id == "release") { k.s.lo = 100.0; k.s.hi = 2500.0; } }
+            else if (mode == AP) { if (id == "attack") { k.s.lo = 0.03; k.s.hi = 30.0; }  if (id == "release") { k.s.lo = 50.0; k.s.hi = 3000.0; } }
             else if (mode == SL) { if (id == "release") { k.s.lo = 100.0; k.s.hi = 4000.0; }  if (id == "out") { k.s.lo = 0.0; k.s.hi = 24.0; } }
             if (k.s.limited() && (k.s.getValue() < k.s.lo || k.s.getValue() > k.s.hi))
                 k.s.setValue (juce::jlimit (k.s.lo, k.s.hi, k.s.getValue()), juce::sendNotificationSync);
@@ -491,6 +498,13 @@ void TitCompEditor::enforceModeLimits()
     autoBtn.setVisible (lk.autoRel);
     en (autoBtn, lk.autoRel);
     fastBtn.setVisible (s.mode == SL);
+    loudBtn.setVisible (s.mode == AP); oldBtn.setVisible (s.mode == AP); kneeBtn.setVisible (s.mode == AP);
+    if (s.mode == AP)
+    {
+        kneeBtn.setButtonText (juce::String ("Knee ") + (s.apKnee == 2 ? "Soft" : (s.apKnee == 1 ? "Med" : "Hard")));
+        auto S2 = [this] (int v) { return juce::roundToInt ((double) v * scale); };
+        loudBtn.setBounds (S2 (60), S2 (466), S2 (120), S2 (22)); oldBtn.setBounds (S2 (200), S2 (466), S2 (110), S2 (22)); kneeBtn.setBounds (S2 (330), S2 (466), S2 (110), S2 (22));
+    }
 }
 
 void TitCompEditor::timerCallback()
@@ -687,7 +701,7 @@ void TitCompEditor::paintKnee (juce::Graphics& g)
     {
         juce::String t = tr ("Umbral ", "Threshold ") + juce::String (thr, 1) + " dB";
         if (st.mode != SL && st.mode != MU && st.mode != DXX) t += "   Ratio " + juce::String (st.ratio, 1) + ":1";
-        if (st.mode == DIG && st.knee >= 30.95) t += "   Knee inf"; else if (st.mode != DXX && st.mode != SL) t += "   Knee " + juce::String (st.knee, 1) + " dB";
+        if (st.mode == DIG && st.knee >= 30.95) t += "   Knee inf"; else if (st.mode != DXX && st.mode != SL && st.mode != AP) t += "   Knee " + juce::String (st.knee, 1) + " dB";
         g.setFont (juce::Font (juce::FontOptions (11.f * s, juce::Font::bold)));
         g.setColour (juce::Colours::black.withAlpha (0.85f)); g.drawText (t, (int) (plot.getX() + 7.f * s), (int) (plot.getY() + 3.f * s) + 1, (int) (plot.getWidth() * 0.9f), (int) (14.f * s), juce::Justification::centredLeft);
         g.setColour (juce::Colour (0xfffff0f8));              g.drawText (t, (int) (plot.getX() + 6.f * s), (int) (plot.getY() + 3.f * s), (int) (plot.getWidth() * 0.9f), (int) (14.f * s), juce::Justification::centredLeft);

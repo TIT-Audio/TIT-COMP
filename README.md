@@ -1,6 +1,6 @@
 # TIT COMP
 
-**Free compressor plugin (VST3 for Windows and macOS, AU for macOS)** with eleven selectable behaviours (including an **Upward** compressor and an SSL-style mode), a 10-band sidechain EQ with an editable **knee graph**, oversampling up to 8x, Auto Threshold, Autogain, A/B and undo/redo. No registration, no ads, no limits.
+**Free compressor plugin (VST3 for Windows and macOS, AU for macOS)** with twelve selectable behaviours (including an **Upward** compressor, an SSL-style mode and an API-style bus mode with Knee, Thrust and Type switches), a 10-band sidechain EQ with an editable **knee graph**, oversampling up to 8x, Auto Threshold, Autogain, A/B and undo/redo. No registration, no ads, no limits.
 
 Each mode copies the *dynamic behaviour* (static curve, attack, release, memory) of a type of reference compressor. Every number was fitted to measurements made on real plugins, using test signals. Nothing is copied from anyone's code, graphics or sound files.
 
@@ -52,4 +52,4 @@ All trademarks belong to their owners; TIT COMP is not affiliated with or endors
 ---
 
 ## Resumen en español
-TIT COMP es un compresor gratuito (VST3 y AU) con once modos: Clean, VCA, FET, FET B, OP (óptico), FAIR (variable-mu), MU, DXX, DIGITAL, Upward y SL. Cada modo copia el comportamiento dinámico de un tipo de compresor, ajustado con mediciones. Incluye sidechain con EQ de 10 bandas, oversampling hasta 8x con gráfico de rodilla editable, compresión upward, Auto Threshold, Autogain, A/B y deshacer/rehacer. La saturación medida va siempre activa en los modos analógicos. Licencia AGPLv3.
+TIT COMP es un compresor gratuito (VST3 y AU) con doce modos: Clean, VCA, FET, FET B, OP (óptico), FAIR (variable-mu), MU, DXX, DIGITAL, Upward, SL y AP. Cada modo copia el comportamiento dinámico de un tipo de compresor, ajustado con mediciones. Incluye sidechain con EQ de 10 bandas, oversampling hasta 8x con gráfico de rodilla editable, compresión upward, Auto Threshold, Autogain, A/B y deshacer/rehacer. La saturación medida va siempre activa en los modos analógicos. Licencia AGPLv3.

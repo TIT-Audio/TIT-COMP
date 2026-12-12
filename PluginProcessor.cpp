@@ -46,6 +46,8 @@ Settings TitCompProcessor::readSettings() const
     s.muTrim = P (apvts, "mutrim"); s.muThr = P (apvts, "muthr"); s.muAtt = P (apvts, "muatt"); s.muRec = P (apvts, "murec");
     s.dxComp = P (apvts, "dxcomp"); s.muMk = P (apvts, "mumk"); s.muFilt = P (apvts, "mufilt");
     s.slThr = P (apvts, "slthr"); s.slRatio = P (apvts, "slratio"); s.slFast = P (apvts, "slfast") > 0.5f;
+    s.apThr = P (apvts, "apthr"); s.apRatio = P (apvts, "apratio"); s.apKnee = juce::roundToInt (P (apvts, "apknee"));
+    s.apLoud = P (apvts, "aploud") > 0.5f; s.apOld = P (apvts, "apold") > 0.5f;
     s.vin = P (apvts, "vin"); s.vthr = P (apvts, "vthr"); s.outParam = P (apvts, "out");
     if (s.mode == DIG) s.knee = P (apvts, "dknee");
     if (s.mode != Clean && s.mode != DIG && s.mode != UP) s.range = 60.0;

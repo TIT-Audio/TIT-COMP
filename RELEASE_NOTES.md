@@ -14,7 +14,7 @@ Unsigned macOS builds: in Terminal run `xattr -cr "TIT COMP.vst3"` (or `.compone
 ## What's in it
 - Modes: Clean, VCA, FET, FET B, optical, variable-mu, mu, RMS VCA and digital.
 - 10-band sidechain EQ, SC Listen, lookahead, oversampling up to 8x.
-- New Upward and SL modes, editable knee graph, Auto Threshold, Autogain, A/B, undo/redo, default preset.
+- New Upward, SL and AP modes, editable knee graph, Auto Threshold, Autogain, A/B, undo/redo, default preset.
 - Color switch removed: saturation is always on in the analog modes.
 - Optical and variable-mu modes refitted to new measurements.
 
