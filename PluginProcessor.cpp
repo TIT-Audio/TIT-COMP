@@ -10,6 +10,11 @@ TitCompProcessor::TitCompProcessor()
                           .withInput  ("Sidechain", juce::AudioChannelSet::stereo(), false)),
       apvts (*this, nullptr, "TITCOMP", createLayout())
 {
+    const auto def = defaultPresetFile();   // preset por defecto del usuario (si lo guardo)
+    if (def.existsAsFile())
+        if (auto xml = juce::XmlDocument::parse (def))
+            if (xml->hasTagName (apvts.state.getType()))
+                loadStateXml (*xml);
 }
 
 static float P (const juce::AudioProcessorValueTreeState& a, const char* id)
@@ -37,13 +42,13 @@ Settings TitCompProcessor::readSettings() const
     s.attackMs = P (apvts, "attack"); s.releaseMs = P (apvts, "release"); s.holdMs = P (apvts, "hold");
     s.range = P (apvts, "range");    s.link = P (apvts, "link") * 0.01;
     s.autoRel = P (apvts, "autorel") > 0.5f;
-    s.color = P (apvts, "color") > 0.5f;
     s.fin = P (apvts, "fin"); s.fout = P (apvts, "fout"); s.pr = P (apvts, "pr"); s.gain = P (apvts, "gain");
     s.muTrim = P (apvts, "mutrim"); s.muThr = P (apvts, "muthr"); s.muAtt = P (apvts, "muatt"); s.muRec = P (apvts, "murec");
     s.dxComp = P (apvts, "dxcomp"); s.muMk = P (apvts, "mumk"); s.muFilt = P (apvts, "mufilt");
+    s.slThr = P (apvts, "slthr"); s.slRatio = P (apvts, "slratio"); s.slFast = P (apvts, "slfast") > 0.5f;
     s.vin = P (apvts, "vin"); s.vthr = P (apvts, "vthr"); s.outParam = P (apvts, "out");
     if (s.mode == DIG) s.knee = P (apvts, "dknee");
-    if (s.mode != Clean && s.mode != DIG) s.range = 60.0;
+    if (s.mode != Clean && s.mode != DIG && s.mode != UP) s.range = 60.0;
     constrain (s);
     derive (s);   // cada modo solo admite los valores del compresor original
     return s;
@@ -79,6 +84,7 @@ void TitCompProcessor::prepareToPlay (double sampleRate, int)
     for (auto& pe : peakEst) pe.reset();
     scBuf.setSize (2, kChunk);
     lastOutGain = juce::Decibels::decibelsToGain (P (apvts, "out"));
+    lastAutoGain = 1.f; agIn = agOut = agDb = 0.0;
     for (auto& b : bands) { b.eq.reset(); b.wasOn = false; b.lastFs = 0.0; }
     lastLatency = -1;
     setOversampling ((int) std::lround (P (apvts, "os")));
@@ -104,7 +110,7 @@ void TitCompProcessor::setOversampling (int idx)
 void TitCompProcessor::updateLatency()
 {
     const int md = (int) std::lround (P (apvts, "mode"));
-    const int look = (md == Clean || md == DIG) ? juce::roundToInt (P (apvts, "look") * 0.001 * currentSampleRate.load()) : 0;
+    const int look = (md == Clean || md == DIG || md == UP) ? juce::roundToInt (P (apvts, "look") * 0.001 * currentSampleRate.load()) : 0;
     const int total = juce::roundToInt (osLatency) + look;
     if (total != lastLatency) { lastLatency = total; setLatencySamples (total); }
 }
@@ -159,7 +165,7 @@ void TitCompProcessor::processCore (juce::dsp::AudioBlock<float>& m, juce::dsp::
     const int L = juce::jlimit (0, dlen - 2, juce::roundToInt (lookMs * 0.001 * osFs));
 
     double lev[2] = { -200.0, -200.0 };
-    double grLast = 0.0;
+    double grLast = 0.0, grBoost = 0.0;
 
     for (int i = 0; i < n; ++i)
     {
@@ -179,12 +185,12 @@ void TitCompProcessor::processCore (juce::dsp::AudioBlock<float>& m, juce::dsp::
             const double linked = s.link * mx + (1.0 - s.link) * own;
             const double gr = gainReductionDb (linked, s);
             const double e = step (bal[(size_t) ch], gr, cc);
-            grLast = std::max (grLast, e);
+            grLast = std::max (grLast, e); grBoost = std::max (grBoost, -e);
 
             auto& d = delayBuf[(size_t) ch];
             d[(size_t) delayPos] = m.getSample (ch, i);
             int rp = delayPos - L; if (rp < 0) rp += dlen;
-            const float delayed = s.color ? (float) colorPre (s, (double) d[(size_t) rp]) : d[(size_t) rp];
+            const float delayed = (float) colorPre (s, (double) d[(size_t) rp]);
 
             const float g = (float) std::exp (-e * 0.11512925464970229);
             float out = delayed + mix * (delayed * g - delayed);
@@ -193,7 +199,8 @@ void TitCompProcessor::processCore (juce::dsp::AudioBlock<float>& m, juce::dsp::
         }
         if (++delayPos >= dlen) delayPos = 0;
     }
-    grDb.store ((float) grLast, std::memory_order_relaxed);
+    grIsBoost.store (s.mode == UP, std::memory_order_relaxed);
+    grDb.store ((float) (s.mode == UP ? grBoost : grLast), std::memory_order_relaxed);
 }
 
 void TitCompProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -223,7 +230,18 @@ void TitCompProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     }
     analyzerPre.push (main.getReadPointer (0), numCh > 1 ? main.getReadPointer (1) : main.getReadPointer (0), total);
 
-    const Settings s = readSettings();
+    Settings s = readSettings();
+    // potencia media de entrada (suavizada ~2 s): para Autogain y para Auto Threshold
+    const double fsHost = currentSampleRate.load();
+    double inMs = 0.0;
+    for (int ch = 0; ch < numCh; ++ch) { const double r = (double) main.getRMSLevel (ch, 0, total); inMs += r * r; }
+    inMs /= (double) numCh;
+    const double aSm = std::exp (-(double) total / (fsHost * 2.0));
+    agIn = aSm * agIn + (1.0 - aSm) * inMs;
+    if (agIn > 1.0e-7) autoBase = 10.0 * std::log10 (agIn);   // (seno a fondo de escala = -3 dB)
+    const bool autoThr = P (apvts, "autothr") > 0.5f && (s.mode == Clean || s.mode == DIG || s.mode == UP);
+    autoThrBase.store (autoThr ? (float) autoBase : 0.f, std::memory_order_relaxed);
+    if (autoThr) s.thr = std::clamp (s.thr + autoBase, -90.0, 6.0);
     if (s.mode != lastMode)
     {   // al cambiar de modo, las dos ramas de la balistica parten del mismo valor y la memoria se reinicia: la reduccion no salta
         for (auto& b : bal) { b.ef = b.es = b.e; b.mem = 0.0; b.hold = 0; }
@@ -231,7 +249,7 @@ void TitCompProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     }
     const bool msMode = P (apvts, "ms") > 0.5f;
     const bool listen = P (apvts, "sclisten") > 0.5f;
-    const bool freeMode = (s.mode == Clean || s.mode == DIG), mixMode = (s.mode == Clean || s.mode == DIG || s.mode == VARI || s.mode == VCA || s.mode == MU || s.mode == DXX);
+    const bool freeMode = (s.mode == Clean || s.mode == DIG || s.mode == UP), mixMode = (s.mode == Clean || s.mode == DIG || s.mode == UP || s.mode == VARI || s.mode == VCA || s.mode == MU || s.mode == DXX);
     const float mix = mixMode ? juce::jlimit (0.f, 1.f, P (apvts, "mix") * 0.01f) : 1.f;
     const double lookMs = freeMode ? (double) P (apvts, "look") : 0.0;
     const float newOutGain = juce::Decibels::decibelsToGain ((float) s.makeupDb);
@@ -286,15 +304,30 @@ void TitCompProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
         const float g0 = lastOutGain + (newOutGain - lastOutGain) * (float) pos / (float) total;
         const float g1 = lastOutGain + (newOutGain - lastOutGain) * (float) (pos + n) / (float) total;
         main.applyGainRamp (pos, n, g0, g1);
-        if (s.color)
-            for (int ch = 0; ch < numCh; ++ch)
-            {
-                float* w = main.getWritePointer (ch) + pos;
-                for (int i = 0; i < n; ++i) w[i] = (float) colorTimbre[(size_t) ch].process (colorPost (s, (double) w[i]), timbreFor (s.mode), currentSampleRate.load());
-            }
+        for (int ch = 0; ch < numCh; ++ch)
+        {
+            float* w = main.getWritePointer (ch) + pos;
+            for (int i = 0; i < n; ++i) w[i] = (float) colorTimbre[(size_t) ch].process (colorPost (s, (double) w[i]), timbreFor (s.mode), currentSampleRate.load());
+        }
         pos += n;
     }
     lastOutGain = newOutGain;
+
+    {   // Autogain: lleva la potencia de salida a la de entrada (medida en ~2 s); apagado = ganancia 1
+        double outMs = 0.0;
+        for (int ch = 0; ch < numCh; ++ch) { const double r = (double) main.getRMSLevel (ch, 0, total); outMs += r * r; }
+        outMs /= (double) numCh;
+        agOut = aSm * agOut + (1.0 - aSm) * outMs;
+        const bool agOn = P (apvts, "autogain") > 0.5f;
+        const double target = (agOn && agIn > 1.0e-8 && agOut > 1.0e-10) ? std::clamp (10.0 * std::log10 (agIn / agOut), -24.0, 24.0) : 0.0;
+        agDb += (target - agDb) * (1.0 - std::exp (-(double) total / (fsHost * 0.3)));
+        if (! agOn && std::abs (agDb) < 0.01) agDb = 0.0;
+        const float ag1 = juce::Decibels::decibelsToGain ((float) agDb);
+        autogainDb.store ((float) agDb, std::memory_order_relaxed);
+        if (std::abs (ag1 - lastAutoGain) > 1.0e-6f || std::abs (ag1 - 1.f) > 1.0e-6f)
+            main.applyGainRamp (0, total, lastAutoGain, ag1);
+        lastAutoGain = ag1;
+    }
 
     {
         float pk = 0.f;

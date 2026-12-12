@@ -1,6 +1,6 @@
 # TIT COMP v0.6.0
 
-Free compressor with nine modes, sidechain EQ and a Color switch.
+Free compressor with eleven modes, sidechain EQ and an editable knee graph.
 
 ## Download
 Download the zip for your system from the **Assets** list below:
@@ -14,7 +14,8 @@ Unsigned macOS builds: in Terminal run `xattr -cr "TIT COMP.vst3"` (or `.compone
 ## What's in it
 - Modes: Clean, VCA, FET, FET B, optical, variable-mu, mu, RMS VCA and digital.
 - 10-band sidechain EQ, SC Listen, lookahead, oversampling up to 8x.
-- Color switch (on by default, configurable from the menu or `config.txt`).
+- New Upward and SL modes, editable knee graph, Auto Threshold, Autogain, A/B, undo/redo, default preset.
+- Color switch removed: saturation is always on in the analog modes.
 - Optical and variable-mu modes refitted to new measurements.
 
 Free and open source (AGPLv3). No registration.

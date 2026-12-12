@@ -24,7 +24,7 @@ int main()
         { 0.0700,0.1700,0.4200,1.0000,2.1400,4.2600,7.2800,10.3200,13.6800,16.8100,19.4800 },
         { 0.0000,0.0000,0.0000,0.0000,0.0000,0.0000,0.0000,0.0000,4.4416,8.8831,13.3247 },
         { 0.0000,0.0000,0.0000,0.0000,0.0000,0.0000,0.0000,0.5625,4.5000,9.0000,13.5000 } };   // TIT DIGITAL con rodilla normal = Clean
-    for (int m = 0; m < titc::NumModes; ++m)
+    for (int m = 0; m < 9; ++m)
     {
         titc::Settings s; s.mode = m; titc::constrain (s); titc::derive (s);
         for (int i = 0; i < 11; ++i)
@@ -127,7 +127,7 @@ int main()
     // ---- Color apagado = señal intacta; encendido, la saturacion de FET/FETB/OPTO/DXX/FAIR es pequena a nivel bajo y se nota a 0 dBFS ----
     for (int m = 0; m < titc::NumModes; ++m)
     {
-        titc::Settings s; s.mode = m; titc::constrain (s); titc::derive (s);
+        titc::Settings s; s.mode = m; s.color = false; titc::constrain (s); titc::derive (s);
         for (double v : { 0.01, 0.1, 0.5, 0.9 })
             check (titc::colorPre (s, v) == v && titc::colorPost (s, v) == v, "Color apagado", titc::colorPost (s, v), v);
         s.color = true;

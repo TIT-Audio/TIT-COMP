@@ -1,6 +1,6 @@
 # TIT COMP
 
-**Free compressor plugin (VST3 for Windows and macOS, AU for macOS)** with nine selectable behaviours, a 10-band sidechain EQ, oversampling up to 8x and a **Color** switch for saturation and tone. No registration, no ads, no limits.
+**Free compressor plugin (VST3 for Windows and macOS, AU for macOS)** with eleven selectable behaviours (including an **Upward** compressor and an SSL-style mode), a 10-band sidechain EQ with an editable **knee graph**, oversampling up to 8x, Auto Threshold, Autogain, A/B and undo/redo. No registration, no ads, no limits.
 
 Each mode copies the *dynamic behaviour* (static curve, attack, release, memory) of a type of reference compressor. Every number was fitted to measurements made on real plugins, using test signals. Nothing is copied from anyone's code, graphics or sound files.
 
@@ -25,13 +25,16 @@ Selecting a mode loads its starting values and shows only the controls that mode
 - Internal or external sidechain with a **10-band EQ** (bell, shelves, cuts, tilt). Click the graph to add a band, double-click to switch it on or off, right-click to delete it. **SC Listen** lets you hear the filtered sidechain.
 - Oversampling Off / 2x / 4x / 8x. The plugin reports its latency to the host.
 - Input / gain reduction / output meters.
-- **Color** (on by default): the saturation and tone measured for FAIR, FET, FET B, OP and DXX. VCA, MU and DIGITAL have none.
+- Saturation and tone measured for FAIR, FET, FET B, OP, SL and DXX are always on in those modes. Clean, VCA, MU, DIGITAL and Upward add none.
+- **Knee graph** (right half of the display): drag the threshold, the two knee edges and the ratio; the mouse wheel changes the knee softness. Editable in Clean, DIGITAL and Upward; view-only in fixed-knee modes.
+- **Upward** mode: raises quiet signal below the threshold, clean and digital. **Auto Threshold** and **Autogain** are off by default.
+- A/B, undo/redo, and a default preset (menu `...`).
 - Presets, with save/load to any folder.
 
 ## Start-up settings
-The Color button starts **on**. To change it for new instances use the menu `...` → "Color on at start", or edit `config.txt`:
+Autogain starts **off**. To change it for new instances use the menu `...` → "Autogain on at start", or edit `config.txt`:
 
-    color = off
+    autogain = on
 
 Location: Windows `%APPDATA%\TIT Audio\TIT COMP\`, macOS `~/Library/Application Support/TIT Audio/TIT COMP/`. Existing projects keep their saved state.
 
@@ -49,4 +52,4 @@ All trademarks belong to their owners; TIT COMP is not affiliated with or endors
 ---
 
 ## Resumen en español
-TIT COMP es un compresor gratuito (VST3 y AU) con nueve modos: Clean, VCA, FET, FET B, OP (óptico), FAIR (variable-mu), MU, DXX y DIGITAL. Cada modo copia el comportamiento dinámico de un tipo de compresor, ajustado con mediciones. Incluye sidechain con EQ de 10 bandas, oversampling hasta 8x y un botón **Color** (arranca activado) para la saturación y el timbre medidos. Se puede elegir si Color arranca en on u off desde el menú `...` o en `config.txt`. Licencia AGPLv3.
+TIT COMP es un compresor gratuito (VST3 y AU) con once modos: Clean, VCA, FET, FET B, OP (óptico), FAIR (variable-mu), MU, DXX, DIGITAL, Upward y SL. Cada modo copia el comportamiento dinámico de un tipo de compresor, ajustado con mediciones. Incluye sidechain con EQ de 10 bandas, oversampling hasta 8x con gráfico de rodilla editable, compresión upward, Auto Threshold, Autogain, A/B y deshacer/rehacer. La saturación medida va siempre activa en los modos analógicos. Licencia AGPLv3.
