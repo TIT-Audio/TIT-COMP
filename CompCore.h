@@ -390,9 +390,9 @@ struct PeakEst
 
 struct Ballistics
 {
-    double e = 0.0, ef = 0.0, es = 0.0, mem = 0.0, p1 = 0.0, p2 = 0.0, p3 = 0.0;
+    double e = 0.0, ef = 0.0, es = 0.0, mem = 0.0, p1 = 0.0, p2 = 0.0, p3 = 0.0, p4 = 0.0;
     int hold = 0;
-    void reset() noexcept { e = ef = es = mem = p1 = p2 = p3 = 0.0; hold = 0; }
+    void reset() noexcept { e = ef = es = mem = p1 = p2 = p3 = p4 = 0.0; hold = 0; }
 };
 
 struct Coefs
@@ -405,6 +405,7 @@ struct Coefs
     bool vm = false;                         // variable-mu con memoria (Time Constant 5 y 6): la parte lenta de la reducción se carga mientras se comprime
     double smax = 0.7, chg = 0.0, tsMin = 4.0, tsMax = 4.0;
     bool vatk = false;                       // variable-mu: ataque de dos constantes (parte rapida + cola), medido
+    double kAtk = 0.0;   // variable-mu: con poca reduccion el ataque es mas lento (constante = kAtk / reduccion en dB, en ms)
     double wA1 = 0.5, aA1 = 0.0, aA2 = 0.0, wA3 = 0.0, aA3 = 0.0;   // wA3: cola lenta del ataque (solo TC5 y TC6)
 };
 
@@ -494,6 +495,8 @@ inline Coefs makeCoefs (const Settings& s, double fs) noexcept
             // cola lenta medida en rafagas de 0.2 y 2 s: en TC5 y TC6 la reduccion tarda ~2 s en llegar del todo (1.7 % y 3.3 % del total)
             c.wA3 = tc == 5 ? 0.0165 : tc == 6 ? 0.033 : 0.0;
             c.aA3 = std::exp (-1.0 / (2.0 * fs));
+            // medido con pasos de poca reduccion (3-5 dB): una sola exponencial de ~16 / GR ms en TC6, ~39 / GR en TC5 y ~84 / GR en TC4 (a ~17 dB se mantiene el ataque rapido anterior)
+            c.kAtk = tc <= 4 ? 84.0 : (tc == 5 ? 39.0 : 16.0);
         }
         if (tc <= 4)
         {
@@ -541,12 +544,21 @@ inline double step (Ballistics& b, double g, const Coefs& c) noexcept
     {   // el ataque sube con dos exponenciales (la bajada es inmediata: el release lo da el resto de la balistica)
         b.p1 = g > b.p1 ? c.aA1 * b.p1 + (1.0 - c.aA1) * g : g;
         b.p2 = g > b.p2 ? c.aA2 * b.p2 + (1.0 - c.aA2) * g : g;
+        const double gt = g;
         g = c.wA1 * b.p1 + (1.0 - c.wA1) * b.p2;
         if (c.wA3 > 0.0)
         {
             b.p3 = g > b.p3 ? c.aA3 * b.p3 + (1.0 - c.aA3) * g : g;
             g = (1.0 - c.wA3) * g + c.wA3 * b.p3;
         }
+        if (c.kAtk > 0.0 && gt < 8.0)
+        {   // poca reduccion: ataque mas lento (una exponencial); se funde con el ataque rapido entre 4 y 8 dB
+            const double a = std::exp (-1.0 / (std::clamp (c.kAtk / std::max (gt, 0.3), 0.5, 60.0) * 0.001 * c.fs));
+            b.p4 = gt > b.p4 ? a * b.p4 + (1.0 - a) * gt : gt;
+            const double w = std::clamp ((8.0 - gt) * 0.25, 0.0, 1.0);
+            g = (1.0 - w) * g + w * b.p4;
+        }
+        else b.p4 = gt;
     }
     if (c.vm)
     {
