@@ -147,8 +147,8 @@ inline double colorPre (const Settings& s, double x) noexcept
     if (! s.color) return x;
     switch (s.mode)
     {
-        case VARI: return x + 0.0062 * s.colA * x * x - 0.103 * s.colA * s.colA * x * x * x;   // polinomio estático de la célula de ganancia (independiente de la frecuencia)
-        case FET:  return x + 0.0033 * x * x;                                                 // 2º armónico referido a la entrada (-56 dB a 0 dBFS, sube 1 dB/dB)
+        case VARI: return x + 0.0025 * s.colA * x * x - 0.0089 * s.colA * s.colA * x * x * x;   // polinomio estático de la célula de ganancia (independiente de la frecuencia)
+        case FET:  return x + 0.0015 * x * x;                                                 // 2º armónico referido a la entrada (-62.5 dB a 0 dBFS, sube 1 dB/dB; entre el valor sin compresión y el comprimiendo)
         case FETB: return x + 0.0020 * x * x;                                                 // -60 dB a 0 dBFS
         default:   return x;
     }
@@ -159,10 +159,11 @@ inline double colorPost (const Settings& s, double y) noexcept
     if (! s.color) return y;
     switch (s.mode)
     {
-        case FET:  return y - 0.0731 * y * y * y;     // 3er armónico referido a la salida (-66 dB con la salida a -16 dBFS)
+        case FET:  return y - 0.0257 * y * y * y;     // 3er armónico referido a la salida (-66 dB con la salida a -11 dBFS)
         case FETB: return y - 0.0359 * y * y * y;
         case DXX:  return y + 0.0043 * y * y - 0.071 * y * y * y;
-        case OPTO: return y / std::pow (1.0 + std::pow (std::abs (y) / 1.193, 5.168), 1.0 / 5.168);   // etapa de salida: saturación suave con inicio brusco cerca de 0 dBFS
+        case OPTO: { const double v = y + 0.0096 * y * y - 0.055 * y * y * y;   // etapa de válvula: 2º y 3er armónico (-49 / -42 dB con la salida a -2.4 dBFS, sin depender de la frecuencia)
+                     return v / std::pow (1.0 + std::pow (std::abs (v) / 1.193, 5.168), 1.0 / 5.168); }   // etapa de salida: saturación suave con inicio brusco cerca de 0 dBFS
         default:   return y;
     }
 }
