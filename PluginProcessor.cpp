@@ -82,7 +82,7 @@ void TitCompProcessor::prepareToPlay (double sampleRate, int)
     delayPos = 0;
     for (auto& b : bal) b.reset();
     for (auto& c : colorTimbre) c.reset();
-    det = { 0.0, 0.0 };
+    det = { 0.0, 0.0 }; slRip = { 0.0, 0.0 }; opRip = { 0.0, 0.0 };
     for (auto& pe : peakEst) pe.reset();
     scBuf.setSize (2, kChunk);
     lastOutGain = juce::Decibels::decibelsToGain (P (apvts, "out"));
@@ -175,6 +175,8 @@ void TitCompProcessor::processCore (juce::dsp::AudioBlock<float>& m, juce::dsp::
     const double aDA = std::exp (-1.0 / (dt.atkMs * 0.001 * osFs));
     const double aDR = std::exp (-1.0 / (dt.relMs * 0.001 * osFs));
     const Coefs cc = makeCoefs (s, osFs);
+    const double opRipA = std::exp (-1.0 / (0.3e-3 * osFs));
+    const double slRipA = 1.0 - std::exp (-1.0 / (0.1e-3 * osFs));
 
     const int dlen = (int) delayBuf[0].size();
     const int L = juce::jlimit (0, dlen - 2, juce::roundToInt (lookMs * 0.001 * osFs));
@@ -199,7 +201,18 @@ void TitCompProcessor::processCore (juce::dsp::AudioBlock<float>& m, juce::dsp::
             const double own = lev[ch];
             const double linked = s.link * mx + (1.0 - s.link) * own;
             const double gr = gainReductionDb (linked, s);
-            const double e = step (bal[(size_t) ch], gr, cc);
+            double e = step (bal[(size_t) ch], gr, cc);
+            if (s.mode == SL)
+            {   // el original deja pasar un 4 % de la reduccion instantanea (suavizada 0.1 ms): da el 3er armonico al comprimir medido (-47 / -69 / -90 dB a 100 Hz / 1 kHz / 5 kHz)
+                slRip[(size_t) ch] += slRipA * (gr - slRip[(size_t) ch]);
+                e += 0.04 * (slRip[(size_t) ch] - e);
+            }
+            if (s.mode == OPTO)
+            {   // la celula opto deja pasar un 6 % de la reduccion instantanea (detector rapido de 0.3 ms): da el 3er armonico al comprimir medido (-37 dB a 100 Hz, -50 a 1 kHz, -60 a 5 kHz con Peak Reduction alto)
+                const double px = (double) sc.getSample (ch, i);
+                opRip[(size_t) ch] = opRipA * opRip[(size_t) ch] + (1.0 - opRipA) * px * px;
+                e += 0.06 * (gainReductionDb (10.0 * std::log10 (opRip[(size_t) ch] + 1.0e-12) + dt.offsetDb, s) - e);
+            }
             grLast = std::max (grLast, e); grBoost = std::max (grBoost, -e);
 
             auto& d = delayBuf[(size_t) ch];
