@@ -128,6 +128,22 @@ inline double slRestGain (double thr, double ratio) noexcept
     return lerp (g2) + logTable (std::clamp (ratio, 1.5, 100.0), rx, col, 5);
 }
 
+// AP TIT: ganancia en reposo del original segun umbral y ratio (medida con tonos de -60 dBFS, Thrust med, Type new):
+// vale -2.74 dB con el umbral en +10 y sube al bajar el umbral, en proporcion a la pendiente de compresion (Type old: pendiente 0.547 en vez de 0.955)
+inline double apRestGain (double thr, double ratio, bool old) noexcept
+{
+    static const double tx[] = { -20.0, -10.0, 0.0, 10.0 };
+    static const double rx[] = { 1.5, 2.0, 4.0, 10.0, 100.0 };
+    static const double gg[4][5] = { { 3.8, 4.65, 7.79, 9.58, 10.54 }, { 3.0, 3.59, 6.0, 7.38, 8.12 }, { 1.4, 1.97, 3.32, 4.09, 4.5 }, { 0.0, 0.0, 0.0, 0.0, 0.0 } };   // sobre el valor a +10
+    const double u = std::clamp (thr, -20.0, 10.0);
+    int k = 1; while (k < 3 && u > tx[k]) ++k;
+    const double w = (u - tx[k - 1]) / (tx[k] - tx[k - 1]);
+    double col[5];
+    for (int n = 0; n < 5; ++n) col[n] = (1.0 - w) * gg[k - 1][n] + w * gg[k][n];
+    const double d = logTable (std::clamp (ratio, 1.5, 100.0), rx, col, 5);
+    return -2.74 + d * (old ? 0.547 / 0.955 : 1.0);
+}
+
 inline void derive (Settings& s) noexcept
 {
     s.makeupDb = s.outParam;
@@ -176,7 +192,8 @@ inline void derive (Settings& s) noexcept
         case DXX:   // compresor VCA de referencia medido: Threshold en dBFS directo (knob .01..3 V: -58.3..-8.7 dBFS, 1 = -18.26); Output Gain -20..+20
             s.makeupDb = std::clamp (s.outParam, -20.0, 20.0); break;
         case AP:    // compresor de bus API medido: umbral efectivo = mando - 23.7 dB; Thrust filtra el detector (normal plano; med y loud realzan agudos y cortan graves), Type old 3.8 dB; Output -24..+24
-            s.thr = s.apThr - 23.7 + (s.apThrust == 2 ? -0.2 : 0.24) - (s.apOld ? 3.8 : 0.0);   // el filtro del detector (Thrust) aporta su ganancia a 1 kHz (0 / 0.23 / 5.0 dB) s.makeupDb = std::clamp (s.outParam, -24.0, 24.0); break;
+            s.thr = s.apThr - 23.7 + (s.apThrust == 2 ? -0.2 : 0.24) - (s.apOld ? 3.8 : 0.0);   // el filtro del detector (Thrust) aporta su ganancia a 1 kHz (0 / 0.23 / 5.0 dB)
+            s.makeupDb = std::clamp (s.outParam, -24.0, 24.0) + apRestGain (s.apThr, s.apRatio, s.apOld); break;
         case SL:    // compresor del canal SSL medido: el inicio de la reduccion es -33 dBFS con el mando en -10 y sube 0.92 dB por dB de mando; Make Up 0..24 dB
             s.thr = 0.92 * (s.slThr + 10.0) - 33.0; s.makeupDb = std::clamp (s.outParam, 0.0, 24.0) + slRestGain (s.slThr, s.slRatio); break;
         default: break;
