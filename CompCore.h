@@ -153,8 +153,8 @@ inline void derive (Settings& s) noexcept
             s.makeupDb = std::clamp (s.outParam, -20.0, 20.0); break;
         case AP:    // compresor de bus API medido: umbral efectivo = mando - 23.7 dB; Thrust filtra el detector (normal plano; med y loud realzan agudos y cortan graves), Type old 3.8 dB; Output -24..+24
             s.thr = s.apThr - 23.7 + (s.apThrust == 2 ? -0.2 : 0.24) - (s.apOld ? 3.8 : 0.0);   // el filtro del detector (Thrust) aporta su ganancia a 1 kHz (0 / 0.23 / 5.0 dB) s.makeupDb = std::clamp (s.outParam, -24.0, 24.0); break;
-        case SL:    // compresor del canal SSL medido: el umbral (inicio de la reduccion) cae ~23 dB por debajo del valor del mando; Make Up 0..24 dB
-            s.thr = s.slThr - 23.0; s.makeupDb = std::clamp (s.outParam, 0.0, 24.0); break;
+        case SL:    // compresor del canal SSL medido: el inicio de la reduccion es -33 dBFS con el mando en -10 y sube 0.92 dB por dB de mando; Make Up 0..24 dB
+            s.thr = 0.92 * (s.slThr + 10.0) - 33.0; s.makeupDb = std::clamp (s.outParam, 0.0, 24.0); break;
         default: break;
     }
 }
@@ -318,9 +318,11 @@ inline double gainReductionDb (double x, const Settings& s) noexcept
     if (s.mode == SL)
     {   // compresor del canal SSL (medido dB a dB con el Ratio en 1.8 / 3.7 / inf): la reducción depende solo de cuánto se pasa la señal del inicio de la reducción
         static const double ox[] = { 0.0, 1.0, 5.0, 9.0, 13.0, 17.0, 21.0, 25.0, 29.0, 31.0, 45.0, 60.0 };
-        static const double gA[] = { 0.0, 0.05, 0.35, 0.84, 1.70, 2.63, 3.70, 4.95, 6.20, 6.90, 11.5, 16.4 };       // Ratio 1.8
-        static const double gB[] = { 0.0, 0.21, 1.25, 2.82, 4.70, 6.83, 9.11, 11.55, 14.03, 15.23, 23.6, 32.6 };   // Ratio 3.7
-        static const double gC[] = { 0.0, 0.10, 1.30, 4.60, 8.10, 11.90, 15.80, 19.90, 24.00, 26.00, 40.70, 56.50 };  // Ratio inf (medido a 6.3 / 14.3 / 22.3 / 30.3 / 36.3 dB sobre el inicio: 2.3 / 9.2 / 17.1 / 25.3 / 31.6 dB)
+        // reduccion (dB) segun cuanto se pasa la senal del inicio de la reduccion; medido con ratio 2 / 4 / 10 / inf (umbral -10; inicio ~-33 dBFS)
+        static const double g2[]   = { 0.0, 0.0, 0.3, 0.9, 1.8, 2.9, 4.1, 5.5, 7.0, 7.8, 13.4, 19.4 };
+        static const double g4[]   = { 0.0, 0.2, 1.3, 3.0, 4.9, 7.1, 9.5, 12.0, 14.5, 15.8, 25.0, 34.9 };
+        static const double g10[]  = { 0.0, 0.7, 2.3, 4.5, 7.1, 9.8, 12.8, 16.1, 19.1, 20.8, 32.7, 45.5 };
+        static const double gInf[] = { 0.0, 1.3, 3.8, 6.6, 10.1, 13.6, 17.4, 21.3, 25.2, 27.3, 41.9, 57.5 };
         const double over = x - s.thr;
         if (over <= 0.0) return 0.0;
         auto tab = [&] (const double* g) noexcept
@@ -331,8 +333,10 @@ inline double gainReductionDb (double x, const Settings& s) noexcept
         };
         const double r = std::clamp (s.slRatio, 1.5, 100.0);
         double gr;
-        if (r <= 3.7) { const double u = std::clamp (std::log (r / 1.8) / std::log (3.7 / 1.8), 0.0, 1.0);   gr = (1.0 - u) * tab (gA) + u * tab (gB); }
-        else          { const double u = std::clamp (std::log (r / 3.7) / std::log (100.0 / 3.7), 0.0, 1.0); gr = (1.0 - u) * tab (gB) + u * tab (gC); }
+        if (r <= 2.0)       gr = tab (g2) * (1.0 - 1.0 / r) / 0.5;   // por debajo de 2:1 la reduccion escala con la pendiente ideal
+        else if (r <= 4.0)  { const double u = std::log (r / 2.0) / std::log (2.0);  gr = (1.0 - u) * tab (g2) + u * tab (g4); }
+        else if (r <= 10.0) { const double u = std::log (r / 4.0) / std::log (2.5);  gr = (1.0 - u) * tab (g4) + u * tab (g10); }
+        else                { const double u = std::log (r / 10.0) / std::log (10.0); gr = (1.0 - u) * tab (g10) + u * tab (gInf); }
         return std::clamp (gr, 0.0, std::max (0.0, s.range));
     }
     double R = std::max (1.0, s.ratio);
@@ -444,7 +448,9 @@ inline Coefs makeCoefs (const Settings& s, double fs) noexcept
     if (s.mode == SL)
     {   // medido: release 0.18 s -> ~32 ms, 0.36 s -> ~40 ms, 1.91 s -> ~0.9 s (constante de la exponencial)
         static const double rx[] = { 100.0, 180.0, 360.0, 1000.0, 1910.0, 4000.0 }, ry[] = { 28.0, 32.0, 40.0, 300.0, 880.0, 2000.0 };
-        relMs = logTable (std::clamp (relMs, 100.0, 4000.0), rx, ry, 6);
+        // sin Fast Attack (medido con ratio 4: mando 0.1 / 0.4 / 1.2 / 4 s -> 80 / 113 / ~330 / ~2000 ms de constante)
+        static const double ux[] = { 100.0, 400.0, 1200.0, 4000.0 }, uy[] = { 80.0, 113.0, 330.0, 2000.0 };
+        relMs = s.slFast ? logTable (std::clamp (relMs, 100.0, 4000.0), rx, ry, 6) : logTable (std::clamp (relMs, 100.0, 4000.0), ux, uy, 4);
     }
     c.aR = std::exp (-1.0 / (std::max (1.0, relMs) * 0.001 * fs));
     c.holdSamples = (int) std::lround (std::max (0.0, s.holdMs) * 0.001 * fs);
