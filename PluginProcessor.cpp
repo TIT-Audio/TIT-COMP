@@ -47,7 +47,7 @@ Settings TitCompProcessor::readSettings() const
     s.dxComp = P (apvts, "dxcomp"); s.muMk = P (apvts, "mumk"); s.muFilt = P (apvts, "mufilt");
     s.slThr = P (apvts, "slthr"); s.slRatio = P (apvts, "slratio"); s.slFast = P (apvts, "slfast") > 0.5f;
     s.apThr = P (apvts, "apthr"); s.apRatio = P (apvts, "apratio"); s.apKnee = juce::roundToInt (P (apvts, "apknee"));
-    s.apLoud = P (apvts, "aploud") > 0.5f; s.apOld = P (apvts, "apold") > 0.5f;
+    s.apThrust = juce::roundToInt (P (apvts, "apthrust")); s.apOld = P (apvts, "apold") > 0.5f;
     s.vin = P (apvts, "vin"); s.vthr = P (apvts, "vthr"); s.outParam = P (apvts, "out");
     if (s.mode == DIG) s.knee = P (apvts, "dknee");
     if (s.mode != Clean && s.mode != DIG && s.mode != UP) s.range = 60.0;
@@ -148,6 +148,19 @@ void TitCompProcessor::processCore (juce::dsp::AudioBlock<float>& m, juce::dsp::
         if (rt.active)
             for (int ch = 0; ch < numCh; ++ch)
                 rt.eq.process (sc.getChannelPointer ((size_t) ch), n, ch);
+
+    if (s.mode == AP && s.apThrust > 0)
+    {   // Thrust del compresor de bus API medido por frecuencia (reduccion a 63 Hz..12 kHz): med = shelf +10.5 dB a 6.2 kHz y paso alto ~44 Hz; loud = shelf +16.5 dB a 4.2 kHz y paso alto ~205 Hz (+3.5 dB de ganancia)
+        if (s.apThrust == 1) { apHs.set (titq::Biquad::highShelf (osFs, 6192.0, 0.468, 10.509)); apHp.set (titq::Biquad::highpass (osFs, 43.92, 0.535)); }
+        else                 { apHs.set (titq::Biquad::highShelf (osFs, 4190.5, 0.411, 16.472)); apHp.set (titq::Biquad::highpass (osFs, 204.85, 0.665)); }
+        const float g = (float) std::pow (10.0, (s.apThrust == 1 ? -0.074 : 3.474) / 20.0);
+        for (int ch = 0; ch < numCh; ++ch)
+        {
+            float* d = sc.getChannelPointer ((size_t) ch);
+            apHs.process (d, n, ch); apHp.process (d, n, ch);
+            for (int i = 0; i < n; ++i) d[i] *= g;
+        }
+    }
 
     if (s.mode == MU && s.muFilt >= 25.0)
     {   // filtro de sidechain de TIT MU (paso alto de 12 dB/oct)

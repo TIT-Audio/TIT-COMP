@@ -119,6 +119,7 @@ TitCompEditor::TitCompEditor (TitCompProcessor& p) : AudioProcessorEditor (&p), 
     addAndMakeVisible (listenBtn); addAndMakeVisible (autoGainBtn); addAndMakeVisible (autoThrBtn); addAndMakeVisible (autoBtn); addAndMakeVisible (onBtn); addAndMakeVisible (deleteBtn);
     addChildComponent (fastBtn); addChildComponent (loudBtn); addChildComponent (oldBtn); addChildComponent (kneeBtn);
     kneeBtn.onClick = [this] { const int k = (juce::roundToInt (proc.apvts.getRawParameterValue ("apknee")->load()) + 1) % 3; setParamGesture ("apknee", (float) k); };
+    loudBtn.onClick = [this] { const int k = (juce::roundToInt (proc.apvts.getRawParameterValue ("apthrust")->load()) + 1) % 3; setParamGesture ("apthrust", (float) k); };
     autoGainBtn.setTooltip (tr ("Autogain: iguala el nivel de salida al de entrada", "Autogain: matches the output level to the input level"));
     autoThrBtn.setTooltip (tr ("Auto Thr: el Threshold se mide respecto al nivel medio de la senal", "Auto Thr: the Threshold is relative to the average signal level"));
     for (auto* b : { &abBtn, &undoBtn, &redoBtn }) addAndMakeVisible (*b);
@@ -139,7 +140,6 @@ TitCompEditor::TitCompEditor (TitCompProcessor& p) : AudioProcessorEditor (&p), 
     autoGainAtt = std::make_unique<ButtonAtt> (proc.apvts, "autogain", autoGainBtn);
     autoThrAtt  = std::make_unique<ButtonAtt> (proc.apvts, "autothr", autoThrBtn);
     fastAtt     = std::make_unique<ButtonAtt> (proc.apvts, "slfast", fastBtn);
-    loudAtt     = std::make_unique<ButtonAtt> (proc.apvts, "aploud", loudBtn);
     oldAtt      = std::make_unique<ButtonAtt> (proc.apvts, "apold", oldBtn);
 
     deleteBtn.onClick = [this] { deleteBand (selected); };
@@ -337,7 +337,7 @@ void TitCompEditor::applyModePreset (int mode)
     if (mode == DXX) { setParamGesture ("thr", -18.26f); setParamGesture ("dxcomp", 4.f); setParamGesture ("mix", 100.f); }
     if (mode == VARI) { setParamGesture ("vin", 20.f); setParamGesture ("vthr", 8.f); setParamGesture ("mix", 100.f); }
     if (mode == UP) { setParamGesture ("thr", -40.f); setParamGesture ("range", 12.f); setParamGesture ("mix", 100.f); setParamGesture ("link", 100.f); }
-    if (mode == AP) { setParamGesture ("apthr", -15.f); setParamGesture ("apratio", 4.f); setParamGesture ("apknee", 0.f); setParamGesture ("aploud", 0.f); setParamGesture ("apold", 0.f); }
+    if (mode == AP) { setParamGesture ("apthr", -15.f); setParamGesture ("apratio", 4.f); setParamGesture ("apknee", 0.f); setParamGesture ("apthrust", 1.f); setParamGesture ("apold", 0.f); }
     if (mode == SL) { setParamGesture ("slthr", -10.f); setParamGesture ("slratio", 4.f); setParamGesture ("slfast", 0.f); }
     const auto& p = presets[mode];
     setParamGesture ("ratio",   (float) p.ratio);
@@ -501,6 +501,7 @@ void TitCompEditor::enforceModeLimits()
     loudBtn.setVisible (s.mode == AP); oldBtn.setVisible (s.mode == AP); kneeBtn.setVisible (s.mode == AP);
     if (s.mode == AP)
     {
+        loudBtn.setButtonText (juce::String ("Thrust ") + (s.apThrust == 2 ? "Loud" : (s.apThrust == 1 ? "Med" : "Normal")));
         kneeBtn.setButtonText (juce::String ("Knee ") + (s.apKnee == 2 ? "Soft" : (s.apKnee == 1 ? "Med" : "Hard")));
         auto S2 = [this] (int v) { return juce::roundToInt ((double) v * scale); };
         loudBtn.setBounds (S2 (60), S2 (466), S2 (120), S2 (22)); oldBtn.setBounds (S2 (200), S2 (466), S2 (110), S2 (22)); kneeBtn.setBounds (S2 (330), S2 (466), S2 (110), S2 (22));

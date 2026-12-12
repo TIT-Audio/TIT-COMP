@@ -86,7 +86,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     layout.add (makeFloat ("apthr",   "AP Threshold", -20.f, 10.f, -15.f, 0.f, "", 1, 0.1f));
     layout.add (makeFloat ("apratio", "AP Ratio",      1.5f, 100.f,  4.f, 4.f, "", 1, 0.1f));
     layout.add (makeFloat ("apknee",  "AP Knee",       0.f, 2.f, 0.f, 0.f, "", 0, 1.f));
-    layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "aploud", 1 }, "AP Thrust Loud", false));
+    layout.add (makeFloat ("apthrust", "AP Thrust", 0.f, 2.f, 1.f, 1.f, "", 0, 1.f));   // 0 Normal / 1 Med / 2 Loud
     layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "apold", 1 }, "AP Type Old", false));
     layout.add (makeFloat ("fin",     "FET Input",   0.f, 48.f,   12.f, 0.f,   "",    1, 0.1f));
     layout.add (makeFloat ("fout",    "FET Output",  0.f, 48.f,   29.f, 0.f,   "",    1, 0.1f));

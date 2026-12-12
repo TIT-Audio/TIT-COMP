@@ -30,7 +30,7 @@ struct Settings
     bool   slFast = false;                 // SL TIT: Fast Attack
     double apThr = -15.0, apRatio = 4.0;   // AP TIT: Threshold (escala del mando, -20..+10) y Ratio (1.5..100 = inf)
     int    apKnee = 0;                     // AP TIT: Knee 0 hard / 1 med / 2 soft
-    bool   apLoud = false, apOld = false;  // AP TIT: Thrust (med / loud) y Type (new / old)
+    int    apThrust = 1;  bool apOld = false;     // AP TIT: Thrust 0 normal / 1 med / 2 loud (filtro del detector) y Type (new / old)
     double colA = 1.0;                // variable-mu: ganancia lineal de entrada tras Input Gain (1 = a fondo), la fija derive()
     double vShift = 0.0;              // variable-mu: desplazamiento (dB) del nivel que ve la curva de reducción por Input Gain, lo fija derive()
 };
@@ -151,8 +151,8 @@ inline void derive (Settings& s) noexcept
         }
         case DXX:   // compresor VCA de referencia medido: Threshold en dBFS directo (knob .01..3 V: -58.3..-8.7 dBFS, 1 = -18.26); Output Gain -20..+20
             s.makeupDb = std::clamp (s.outParam, -20.0, 20.0); break;
-        case AP:    // compresor de bus API medido: umbral efectivo = mando - 23.7 dB; Thrust loud lo baja 5.2 dB, Type old 3.8 dB; Output -24..+24
-            s.thr = s.apThr - 23.7 - (s.apLoud ? 5.2 : 0.0) - (s.apOld ? 3.8 : 0.0); s.makeupDb = std::clamp (s.outParam, -24.0, 24.0); break;
+        case AP:    // compresor de bus API medido: umbral efectivo = mando - 23.7 dB; Thrust filtra el detector (normal plano; med y loud realzan agudos y cortan graves), Type old 3.8 dB; Output -24..+24
+            s.thr = s.apThr - 23.7 + (s.apThrust == 2 ? -0.2 : 0.24) - (s.apOld ? 3.8 : 0.0);   // el filtro del detector (Thrust) aporta su ganancia a 1 kHz (0 / 0.23 / 5.0 dB) s.makeupDb = std::clamp (s.outParam, -24.0, 24.0); break;
         case SL:    // compresor del canal SSL medido: el umbral (inicio de la reduccion) cae ~23 dB por debajo del valor del mando; Make Up 0..24 dB
             s.thr = s.slThr - 23.0; s.makeupDb = std::clamp (s.outParam, 0.0, 24.0); break;
         default: break;
@@ -364,7 +364,7 @@ inline DetectorTimes detectorFor (int mode) noexcept
         case VCA:  return { 1.0, 1.0,  3.01 };
         case FET:  return { 0.02, 3.0,  0.0 };
         case FETB: return { 0.02, 3.0,  0.0 };
-        case OPTO: return { 2.0, 2.0, 3.01 };   // ajustado a la prueba B (ataque ~70 % en 5 ms) sin romper la curva estatica
+        case OPTO: return { 0.8, 2.0, 3.01 };   // ajustado a la prueba B (ataque ~70 % en 5 ms) sin romper la curva estatica
         case VARI: return { 1.0, 20.0, 0.39 };   // medido: la reducción no depende de la frecuencia (31 Hz..12 kHz); detector de pico con subida de 1 ms y bajada de 20 ms
         case MU:   return { 1.0, 1.0,  3.01 };
         case DXX:  return { 35.0, 35.0, 3.01 };   // compresor VCA RMS de referencia: detector RMS verdadero (~35 ms en potencia); el ataque dependiente del salto y el release de ~125 dB/s salen de aqui
@@ -457,12 +457,12 @@ inline Coefs makeCoefs (const Settings& s, double fs) noexcept
     }
     else if (s.mode == OPTO)
     {   // célula óptica: la liberación es rápida al principio y luego lenta, y depende de cuánto tiempo lleva comprimiendo
-        // medido en un opto (Peak Reduction ~50): ataque en dos etapas (~75 % en 5 ms, el resto tarda ~0.3 s),
-        // liberación rápida ~80 ms + cola lenta ~1.3 s (con el mando en 1500 ms), memoria pequeña
-        c.dual = true; c.wFast = 0.85;
-        c.aAs = std::exp (-1.0 / (0.3 * fs));
-        c.aRf = std::exp (-1.0 / (0.08 * fs));
-        c.tauSlowBase = std::max (1.0, s.releaseMs) * 0.001 * (1.3 / 1.5); c.k0 = 0.9; c.k1 = 0.2;
+        // medido en el LA-2A (Peak Reduction 50, Compress, rafagas de 0.2 / 2 / 10 s): ataque 74 % en 2 ms y el resto en ~70 ms;
+        // liberacion de dos exponenciales: 73 % con 78 ms y 27 % con ~1.03 s (cola lenta; no depende de cuanto tiempo comprimio)
+        c.dual = true; c.wFast = 0.735;
+        c.aAs = std::exp (-1.0 / (0.04 * fs));
+        c.aRf = std::exp (-1.0 / (0.078 * fs));
+        c.tauSlowBase = std::max (1.0, s.releaseMs) * 0.001 * (1.03 / 1.5); c.k0 = 1.0; c.k1 = 0.0;
     }
     else if (s.mode == FETB)
     {   // FET (Rev A) medido: el mando lento da una exponencial de ~1.05 s (meseta inicial ~50 ms), el medio ~0.9 s,
