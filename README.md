@@ -12,7 +12,7 @@ Each mode copies the *dynamic behaviour* (static curve, attack, release, memory)
 | **Clean** | Transparent digital compressor, every control free. |
 | **VCA TIT** | Fast, punchy bus-style VCA compressor. Attack, release (with Auto), ratio 2/4/10, make-up. |
 | **FET TIT / FET TIT B** | Very fast FET-style compressors. Input, Output, Attack 1–7, Release 1–7, ratio 4/8/12/20. |
-| **OP TIT** | Optical compressor with a two-stage release. Peak Reduction and Gain. |
+| **TUBE TIT** | Optical compressor with a two-stage release. Peak Reduction and Gain. |
 | **FAIR TIT** | Variable-mu compressor. Input Gain, Threshold, Time Constant 1–6, Output, Mix. |
 | **TIT MU** | Mu-style compressor with its own sidechain filter, attack and recovery steps. |
 | **DXX TIT** | RMS VCA compressor with level-dependent attack. |
