@@ -470,6 +470,11 @@ inline Coefs makeCoefs (const Settings& s, double fs) noexcept
         static const double kx[] = { 0.1, 0.3, 1.0, 3.0, 10.0, 30.0 }, ky[] = { 0.3, 0.5, 1.25, 3.1, 8.5, 20.0 };
         atkMs = logTable (atkMs, kx, ky, 6);
     }
+    if (s.mode == AP)
+    {   // API-2500 medido (umbral -15, ratio 4): mando 0.03/0.1/0.3/1/3/10/30 ms -> constante 1.4/2/4/10/22/30/55 ms
+        static const double ax[] = { 0.03, 0.1, 0.3, 1.0, 3.0, 10.0, 30.0 }, ay[] = { 1.4, 2.0, 4.0, 10.0, 22.0, 30.0, 55.0 };
+        atkMs = logTable (std::clamp (s.attackMs, 0.03, 30.0), ax, ay, 7);
+    }
     if (fet)
     {   // FET medido (Rev E): del mando mas rapido al mas lento la reduccion llega al 63 % en ~0.15 ms .. ~3 ms
         const double u = std::clamp ((atkMs - 0.02) / 0.78, 0.0, 1.0);
@@ -487,9 +492,14 @@ inline Coefs makeCoefs (const Settings& s, double fs) noexcept
     // medido en un compresor de bus tipo VCA bus: la constante de liberación es ~0.42 x el valor del mando (exponencial única)
     double relMs = std::max (1.0, s.releaseMs);
     if (s.mode == VCA)
-    {   // mando 0.1/0.3/0.6/1.2 s -> constante 90/131/267/567 ms (exponencial única)
-        static const double rx[] = { 100.0, 300.0, 600.0, 1200.0 }, ry[] = { 90.0, 131.0, 267.0, 567.0 };
-        relMs = (relMs >= 1200.0) ? relMs * (567.0 / 1200.0) : logTable (relMs, rx, ry, 4);
+    {   // SSL G de Waves: mando 0.1/0.3/0.6/1.2 s -> constante 43/66/145/314 ms (exponencial única)
+        static const double rx[] = { 100.0, 300.0, 600.0, 1200.0 }, ry[] = { 43.0, 66.5, 145.0, 314.0 };
+        relMs = (relMs >= 1200.0) ? relMs * (314.0 / 1200.0) : logTable (relMs, rx, ry, 4);
+    }
+    if (s.mode == AP)
+    {   // API-2500 medido (umbral -14.7, ratio 4, ataque 1 ms): mando 0.05/0.1/0.2/0.5/1/3 s -> constante 18/40/60/300/550/3000 ms
+        static const double rx[] = { 50.0, 100.0, 200.0, 500.0, 1000.0, 3000.0 }, ry[] = { 18.0, 40.0, 60.0, 300.0, 550.0, 3000.0 };
+        relMs = logTable (std::clamp (relMs, 50.0, 3000.0), rx, ry, 6);
     }
     if (s.mode == SL)
     {   // medido: release 0.18 s -> ~32 ms, 0.36 s -> ~40 ms, 1.91 s -> ~0.9 s (constante de la exponencial)
@@ -506,7 +516,7 @@ inline Coefs makeCoefs (const Settings& s, double fs) noexcept
     {   // VCA bus en Auto (medido): arranque rápido pequeño (~11 % en 50 ms) y cola lenta de ~2 s
         c.dual = true; c.wFast = 0.1;
         c.aRf = std::exp (-1.0 / (0.05 * fs));
-        c.tauSlowBase = 2.0; c.k0 = 1.0; c.k1 = 0.0;
+        c.tauSlowBase = 2.8; c.k0 = 1.0; c.k1 = 0.0;
     }
     else if (s.mode == OPTO)
     {   // célula óptica: la liberación es rápida al principio y luego lenta, y depende de cuánto tiempo lleva comprimiendo
