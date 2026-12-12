@@ -345,6 +345,11 @@ inline double gainReductionDb (double x, const Settings& s) noexcept
     double thr = s.thr;
     if (s.mode == VCA)
         thr = (s.ratio < 3.0 ? -25.45 : (s.ratio < 7.0 ? -23.83 : -21.23)) + 1.489 * std::clamp (s.thr, -15.0, 15.0);   // medido: umbral efectivo = base del boton de ratio + 1.489 dB por unidad del mando (-15..+15)
+    if (s.mode == VCA)
+    {   // medido en el SSL G: la reduccion estable crece al acortar el ataque (mando 0.3/1/3/10/30 ms: +1.5/+1.3/+0.9/0/-2.0 dB respecto a 10 ms)
+        static const double ax[] = { 0.1, 0.3, 1.0, 3.0, 10.0, 30.0 }, ay[] = { 1.6, 1.53, 1.34, 0.89, 0.0, -2.03 };
+        thr -= logTable (std::clamp (s.attackMs, 0.1, 30.0), ax, ay, 6) / (1.0 - 1.0 / R);
+    }
     if (s.mode == FET || s.mode == FETB)
     {   // FET medido (LN y Rev A): al subir el boton de ratio (4/8/12/20) el umbral efectivo sube ~0/2.9/3.8/5.3 dB
         static const double rx[] = { 4.0, 8.0, 12.0, 20.0 }, ry[] = { 0.0, 2.9, 3.8, 5.3 };
@@ -420,8 +425,8 @@ inline Coefs makeCoefs (const Settings& s, double fs) noexcept
     const bool fet = (s.mode == FET || s.mode == FETB);
     double atkMs = std::max (fet ? 0.02 : 0.01, s.attackMs);
     if (s.mode == VCA)
-    {   // medido en el VCA bus (mando 0.1/0.3/1/3/10/30 ms): la reducción llega al 63 % en ~1/1/2/6/16/37 ms
-        static const double kx[] = { 0.1, 0.3, 1.0, 3.0, 10.0, 30.0 }, ky[] = { 0.5, 0.8, 1.5, 4.5, 13.0, 34.0 };
+    {   // medido en el VCA bus (mando 0.1/0.3/1/3/10/30 ms): la reducción llega al 63 % en ~0.5/1/2/4/8/21 ms (SSL G de Waves)
+        static const double kx[] = { 0.1, 0.3, 1.0, 3.0, 10.0, 30.0 }, ky[] = { 0.3, 0.5, 1.25, 3.1, 8.5, 20.0 };
         atkMs = logTable (atkMs, kx, ky, 6);
     }
     if (fet)
