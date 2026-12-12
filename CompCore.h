@@ -120,9 +120,9 @@ inline void derive (Settings& s) noexcept
             s.makeupDb = (s.fout - 29.0) * 0.834; break;   // Output: derecha = mas nivel
         }
         case OPTO:
-        {   // opto: Peak Reduction (medido en 35/50/62; en 0 no comprime) y Gain independiente de la detección:
+        {   // opto: Peak Reduction (medido en 0/25/50/75/100; en 0 casi no comprime) y Gain independiente de la detección:
             // con Gain 0 no suena nada pero la reducción sigue; con Peak Reduction al mínimo no hay compresión. Gain medido: 40 -> +6.7 dB, 100 -> +34.7 dB
-            static const double px[] = { 0.0, 5.0, 10.0, 35.0, 50.0, 68.0, 85.0, 100.0 }, py[] = { 20.0, 5.7, -6.8, -18.8, -25.0, -29.7, -48.6, -55.8 };   // umbral (dBFS de pico de un seno) con la curva medida
+            static const double px[] = { 0.0, 25.0, 50.0, 75.0, 100.0 }, py[] = { 0.0, -9.3, -22.1, -37.3, -45.3 };   // umbral (dBFS de pico de un seno) con el mando Peak Reduction en 0/25/50/75/100 (medido con rampa de niveles, Compress)
             const double x = std::clamp (s.pr, 0.0, 100.0); int i = 1; while (x > px[i]) ++i;
             s.thr = py[i - 1] + (x - px[i - 1]) / (px[i] - px[i - 1]) * (py[i] - py[i - 1]);
             const double g = std::clamp (s.gain, 0.0, 100.0);
