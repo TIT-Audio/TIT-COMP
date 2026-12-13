@@ -1,6 +1,6 @@
 # TIT COMP
 
-**Free compressor plugin (VST3 for Windows and macOS, AU for macOS)** with twelve selectable behaviours (including an **Upward** compressor, an SSL-style mode and an API-style bus mode with Knee, Thrust and Type switches), a 10-band sidechain EQ with an editable **knee graph**, oversampling up to 8x, Auto Threshold, Autogain, A/B and undo/redo. No registration, no ads, no limits.
+**Free compressor plugin (VST3 for Windows and macOS, AU for macOS)** with twelve selectable behaviours (including an **Upward** compressor, a channel-strip style mode and a bus-style mode with Knee, Thrust and Type switches), a 10-band sidechain EQ with an editable **knee graph**, oversampling up to 8x, Auto Threshold, Autogain, A/B and undo/redo. No registration, no ads, no limits.
 
 Each mode copies the *dynamic behaviour* (static curve, attack, release, memory) of a type of reference compressor. Every number was fitted to measurements made on real plugins, using test signals. Nothing is copied from anyone's code, graphics or sound files.
 
@@ -13,21 +13,26 @@ Each mode copies the *dynamic behaviour* (static curve, attack, release, memory)
 | **VCA TIT** | Fast, punchy bus-style VCA compressor. Attack, release (with Auto), ratio 2/4/10, make-up. |
 | **FET TIT / FET TIT B** | Very fast FET-style compressors. Input, Output, Attack 1–7, Release 1–7, ratio 4/8/12/20. |
 | **TUBE TIT** | Optical compressor with a two-stage release. Peak Reduction and Gain. |
-| **FAIR TIT** | Variable-mu compressor. Input Gain, Threshold, Time Constant 1–6, Output, Mix. |
+| **FAIR TIT** | Variable-mu compressor. Input Gain, Threshold, Time Constant 1–6, Output, Mix. Starts with Input Gain at 0 and Time Constant 1. |
 | **TIT MU** | Mu-style compressor with its own sidechain filter, attack and recovery steps. |
 | **DXX TIT** | RMS VCA compressor with level-dependent attack. |
 | **TIT DIGITAL** | Digital compressor with an adjustable (up to infinite) knee. |
+| **UPWARD** | Upward compressor: raises quiet signal below the threshold, clean and digital. |
+| **SL TIT** | Channel-strip style compressor: Threshold, Ratio, Release, Fast Attack switch and a Make Up control. Fixed knee. |
+| **AP TIT** | Bus-style compressor with New/Old type, Knee (Hard/Med/Soft) and Thrust (Med/Norm/Loud) switches, Threshold, Attack, Ratio, Release and Output. Thrust acts as a filter on the detector. |
 
 Selecting a mode loads its starting values and shows only the controls that mode really has.
 
 ## Features
 - Threshold, ratio, knee, attack, release, hold, lookahead (up to 20 ms), range, stereo link, mix and output.
 - Internal or external sidechain with a **10-band EQ** (bell, shelves, cuts, tilt). Click the graph to add a band, double-click to switch it on or off, right-click to delete it. **SC Listen** lets you hear the filtered sidechain.
+- The sidechain EQ meter switches between bars (RTA) and **FFT** with a small button; the dB range of the graph (±3 to ±12 dB) is a small selector in its corner. The scale numbers stay inside the graph.
 - Oversampling Off / 2x / 4x / 8x. The plugin reports its latency to the host.
 - Input / gain reduction / output meters.
-- Saturation and tone measured for FAIR, FET, FET B, OP, SL and DXX are always on in those modes. Clean, VCA, MU, DIGITAL and Upward add none.
+- Saturation and tone measured for FAIR, FET, FET B, TUBE, SL and DXX are always on in those modes (no switch). Clean, DIGITAL and Upward stay clean.
 - **Knee graph** (right half of the display): drag the threshold, the two knee edges and the ratio; the mouse wheel changes the knee softness. Editable in Clean, DIGITAL and Upward; view-only in fixed-knee modes.
-- **Upward** mode: raises quiet signal below the threshold, clean and digital. **Auto Threshold** and **Autogain** are off by default.
+- **Auto Threshold** and **Autogain** are off by default.
+- The knee graph shows no text in any mode.
 - A/B, undo/redo, and a default preset (menu `...`).
 - Presets, with save/load to any folder.
 
@@ -52,4 +57,4 @@ All trademarks belong to their owners; TIT COMP is not affiliated with or endors
 ---
 
 ## Resumen en español
-TIT COMP es un compresor gratuito (VST3 y AU) con doce modos: Clean, VCA, FET, FET B, OP (óptico), FAIR (variable-mu), MU, DXX, DIGITAL, Upward, SL y AP. Cada modo copia el comportamiento dinámico de un tipo de compresor, ajustado con mediciones. Incluye sidechain con EQ de 10 bandas, oversampling hasta 8x con gráfico de rodilla editable, compresión upward, Auto Threshold, Autogain, A/B y deshacer/rehacer. La saturación medida va siempre activa en los modos analógicos. Licencia AGPLv3.
+TIT COMP es un compresor gratuito (VST3 y AU) con doce modos: Clean, VCA, FET, FET B, TUBE (óptico de válvulas), FAIR (variable-mu), MU, DXX, DIGITAL, Upward, SL y AP. Cada modo copia el comportamiento dinámico de un tipo de compresor, ajustado con mediciones. Incluye sidechain con EQ de 10 bandas, oversampling hasta 8x con gráfico de rodilla editable, compresión upward, Auto Threshold, Autogain, A/B y deshacer/rehacer. La saturación medida va siempre activa en los modos analógicos (sin interruptor). El gráfico de rodilla no muestra texto. Licencia AGPLv3.
