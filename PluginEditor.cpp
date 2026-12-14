@@ -245,12 +245,15 @@ void TitCompEditor::selectBand (int b)
 
 void TitCompEditor::setPage (int p)
 {
-    page = juce::jlimit (0, titc::kNumPages - 1, p);
-    msBox.setSelectedId (page + 1, juce::dontSendNotification);
+    static const char* lid[] = { "", "lsn_l", "lsn_r", "lsn_m", "lsn_s" };
+    const int newPage = juce::jlimit (0, titc::kNumPages - 1, p);
+    const bool followLsn = page > 0 && newPage != page && proc.apvts.getRawParameterValue (lid[page])->load() > 0.5f;
     eqLsnAtt.reset();
+    if (followLsn) { setParamGesture (lid[page], 0.f); if (newPage > 0) setParamGesture (lid[newPage], 1.f); }   // la escucha activa se va con la pagina elegida
+    page = newPage;
+    msBox.setSelectedId (page + 1, juce::dontSendNotification);
     if (page > 0)
     {
-        static const char* lid[] = { "", "lsn_l", "lsn_r", "lsn_m", "lsn_s" };
         eqLsnAtt = std::make_unique<ButtonAtt> (proc.apvts, lid[page], eqLsnBtn);
     }
     else eqLsnBtn.setToggleState (false, juce::dontSendNotification);
@@ -375,22 +378,24 @@ void TitCompEditor::applyModePreset (int mode)
     setParamGesture ("out", 0.f);
     if (prevMode == UP && mode != UP) setParamGesture ("range", 60.f);   // el Range de UPWARD (aumento maximo) no se arrastra a los otros modos
     if (mode == Clean || mode == DIG) { setParamGesture ("thr", -18.f); if (mode == DIG) { setParamGesture ("dknee", 6.f); setParamGesture ("ratio", 4.f); setParamGesture ("attack", 10.f); setParamGesture ("release", 120.f); } return; }
-    if (mode == VCA)  setParamGesture ("thr", -10.f);
+    if (mode == VCA)  setParamGesture ("thr", -15.f);
     if (mode == FET || mode == FETB) { setParamGesture ("fin", 12.f); setParamGesture ("fout", 29.f); }
     if (mode == OPTO) { setParamGesture ("pr", 40.f); setParamGesture ("gain", 26.f); }
-    if (mode == MU) { setParamGesture ("mutrim", 0.f); setParamGesture ("muthr", 2.f); setParamGesture ("muatt", 1.f); setParamGesture ("murec", 2.f);
+    if (mode == MU) { setParamGesture ("mutrim", 0.f); setParamGesture ("muthr", 10.f); setParamGesture ("muatt", 3.f); setParamGesture ("murec", 3.f);
                       setParamGesture ("mumk", 0.f); setParamGesture ("mufilt", 0.f); setParamGesture ("mix", 100.f); setParamGesture ("link", 100.f); }
-    if (mode == DXX) { setParamGesture ("thr", -18.26f); setParamGesture ("dxcomp", 4.f); setParamGesture ("mix", 100.f); }
-    if (mode == VARI) { setParamGesture ("vin", 0.f); setParamGesture ("vthr", 8.f); setParamGesture ("mix", 100.f); }
+    if (mode == DXX) { setParamGesture ("thr", -8.7f); setParamGesture ("dxcomp", 4.f); setParamGesture ("mix", 100.f); }
+    if (mode == VARI) { setParamGesture ("vin", 18.f); setParamGesture ("vthr", 0.f); setParamGesture ("mix", 100.f); }
     if (mode == UP) { setParamGesture ("thr", -40.f); setParamGesture ("range", 12.f); setParamGesture ("mix", 100.f); setParamGesture ("link", 100.f); }
-    if (mode == AP) { setParamGesture ("apthr", -15.f); setParamGesture ("apratio", 4.f); setParamGesture ("apknee", 0.f); setParamGesture ("apthrust", 1.f); setParamGesture ("apold", 0.f); }
-    if (mode == SL) { setParamGesture ("slthr", -10.f); setParamGesture ("slratio", 4.f); setParamGesture ("slfast", 0.f); }
+    if (mode == AP) { setParamGesture ("apthr", 10.f); setParamGesture ("apratio", 4.f); setParamGesture ("apknee", 0.f); setParamGesture ("apthrust", 0.f); setParamGesture ("apold", 0.f); }
+    if (mode == SL) { setParamGesture ("slthr", 10.f); setParamGesture ("slratio", 4.f); setParamGesture ("slfast", 0.f); }
     const auto& p = presets[mode];
     setParamGesture ("ratio",   (float) p.ratio);
     setParamGesture ("knee",    (float) p.knee);
     setParamGesture ("attack",  (float) p.attack);
     setParamGesture ("release", (float) p.release);
     setParamGesture ("hold",    (float) p.hold);
+    if (mode == AP) { setParamGesture ("attack", 30.f); setParamGesture ("release", 100.f); }   // arranque de AP TIT: Attack 30 ms, Release 0.1 s
+    if (mode == SL) setParamGesture ("release", 100.f);                                       // arranque de SL TIT: Release 0.1 s
 }
 
 // Mandos visibles de cada modo (los de cada compresor original) y su texto
@@ -1190,10 +1195,10 @@ void TitCompEditor::resized()
     scSrcBox.setBounds  (S (232), S (12), S (100), S (26));
     listenBtn.setBounds (S (336), S (12), S (80),  S (26));
     msBox.setBounds     (S (420), S (12), S (52),  S (26));
-    eqMixKnob.setBounds (S (476), S (12), S (28),  S (26));
-    eqLsnBtn.setBounds  (S (508), S (12), S (56),  S (26));
-    presetBox.setBounds (S (568), S (12), S (66),  S (26));
-    savePresetBtn.setBounds (S (638), S (12), S (54), S (26));
+    eqMixKnob.setBounds (S (476), S (3),  S (44),  S (44));
+    eqLsnBtn.setBounds  (S (524), S (12), S (56),  S (26));
+    presetBox.setBounds (S (584), S (12), S (56),  S (26));
+    savePresetBtn.setBounds (S (644), S (12), S (48), S (26));
     presetMenuBtn.setBounds (S (696), S (12), S (36), S (26));
     abBtn.setBounds     (S (736), S (12), S (36),  S (26));
     undoBtn.setBounds   (S (776), S (12), S (32),  S (26));
