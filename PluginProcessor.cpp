@@ -330,6 +330,13 @@ void TitCompProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     juce::AudioBuffer<float> ext;
     if (extAvailable) ext = getBusBuffer (buffer, true, 1);
 
+    {   // Input general (-20 ... +20 dB, 0 = sin cambio): sube o baja lo que entra al compresor. entra a todo el plugin: medidores, analizador, compresor y la entrada que usa el Mix general (con Mix 0 tambien se oye, como un fader de entrada)
+        const float gi = juce::Decibels::decibelsToGain (P (apvts, "gin"));
+        if (std::abs (gi - 1.f) > 1.0e-6f || std::abs (lastInGain - 1.f) > 1.0e-6f)
+            main.applyGainRamp (0, total, lastInGain, gi);
+        lastInGain = gi;
+    }
+
     {
         float pk = 0.f;
         for (int ch = 0; ch < numCh; ++ch) pk = std::max (pk, main.getMagnitude (ch, 0, total));
