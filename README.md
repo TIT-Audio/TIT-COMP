@@ -31,7 +31,8 @@ Selecting a mode loads its starting values and shows only the controls that mode
 - Input / gain reduction / output meters.
 - Saturation and tone measured for FAIR, FET, FET B, TUBE, SL and DXX are always on in those modes (no switch). Clean, DIGITAL and Upward stay clean.
 - **Knee graph** (right half of the display): drag the threshold, the two knee edges and the ratio; the mouse wheel changes the knee softness. Editable in Clean, DIGITAL and Upward; view-only in fixed-knee modes.
-- **Auto Threshold** and **Autogain** are off by default.
+- **Input** knob (top-left, same style as Mix): -20 to +20 dB with 0 in the centre (double-click returns to 0). It is the very first stage of the whole compressor, before the meters, the analyser and the global Mix, so it sets how much level reaches the detector and lets you place the threshold of each mode comfortably. With Mix at 0 % you only hear the Input, like an input fader with no compression.
+- **Auto Threshold** and **Autogain** are off by default. Autogain listens to the signal *before* the Input knob (so the Input is not cancelled out); Auto Threshold listens *after* it.
 - The knee graph shows no text in any mode.
 - A/B, undo/redo, and a default preset (menu `...`).
 - Presets, with save/load to any folder.
