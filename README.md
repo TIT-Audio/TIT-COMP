@@ -1,5 +1,7 @@
 # TIT COMP
 
+**Download all TIT Audio plugins / Descarga todos los plugins de TIT Audio: <https://tit-audio.github.io/>**
+
 **Free compressor plugin (VST3 for Windows and macOS, AU for macOS)** with twelve selectable behaviours (including an **Upward** compressor, a channel-strip style mode and a bus-style mode with Knee, Thrust and Type switches), a 10-band sidechain EQ with an editable **knee graph**, oversampling up to 8x, Auto Threshold, Autogain, A/B and undo/redo. No registration, no ads, no limits.
 
 Each mode copies the *dynamic behaviour* (static curve, attack, release, memory) of a type of reference compressor. Every number was fitted to measurements made on real plugins, using test signals. Nothing is copied from anyone's code, graphics or sound files.
