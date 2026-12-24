@@ -219,7 +219,7 @@ void TitCompProcessor::processCore (juce::dsp::AudioBlock<float>& m, juce::dsp::
     const double opRipA = std::exp (-1.0 / ((s.mode == VCA ? 8.0e-3 : s.mode == AP ? 1.5e-3 : (s.mode == FET || s.mode == FETB) ? 0.42e-3 : 0.3e-3) * osFs));
     const double opRipS_A = std::exp (-1.0 / (0.2 * osFs));
     const double vcaRipK = 0.0428 / (std::max (s.releaseMs, 1.0) * 0.001 + 0.144);   // VCA: el 3er armonico del SSL G baja con el release (100 Hz, 0 dBFS: -28/-31/-43 dB con 0.1/0.3/1.2 s) y sube con la reduccion
-    const double opRipK = s.mode == VCA ? 0.15 : s.mode == AP ? 0.02 : (s.mode == FET || s.mode == FETB) ? 0.033 : 0.031;
+    const double opRipK = s.mode == VCA ? 0.15 : s.mode == AP ? 0.02 : (s.mode == FET || s.mode == FETB) ? (fetHigh (s) ? fetColor (s).ripK : 0.033) : 0.031;
     const double xLpA = std::exp (-1.0 / (1.0e-3 * osFs));
     const double xLpB = std::exp (-2.0 * 3.14159265358979 * 61.4 / osFs);
     const double slRipA = 1.0 - std::exp (-1.0 / (0.1e-3 * osFs));
@@ -259,7 +259,7 @@ void TitCompProcessor::processCore (juce::dsp::AudioBlock<float>& m, juce::dsp::
             {   // detector rapido que deja pasar parte de la reduccion instantanea (3er armonico al comprimir): OPTO 0.3 ms/6 % (-37 / -50 / -60 dB a 100 Hz / 1 kHz / 5 kHz), VCA 1 ms/15 % (-35 / -53 / -66 dB a nivel medio), AP 2 polos de 1.5 ms/2 % (-53 / -92 / -117 dB), FET/FET B 1 ms/3 % (-47 / -66 / -78 dB a 100 Hz / 1 kHz / 5 kHz)
                 const double px = (double) sc.getSample (ch, i);
                 // FET/FET B: detector rapido asimetrico (media onda): da los armonicos pares y los impares del original (100 Hz: -42/-47/-51/-54 dB para H2..H5 en FET B)
-                const double asym = (s.mode == FET || s.mode == FETB) ? std::max (0.0, 1.0 + 0.85 * (px > 0.0 ? 1.0 : -1.0)) : 1.0;
+                const double asym = (s.mode == FET || s.mode == FETB) ? std::max (0.0, 1.0 + (fetHigh (s) ? fetColor (s).asym : 0.85) * (px > 0.0 ? 1.0 : -1.0)) : 1.0;
                 opRip[(size_t) ch] = opRipA * opRip[(size_t) ch] + (1.0 - opRipA) * px * px * asym;
                 double rp = opRip[(size_t) ch];
                 if (s.mode == AP) { opRip2[(size_t) ch] = opRipA * opRip2[(size_t) ch] + (1.0 - opRipA) * rp; rp = opRip2[(size_t) ch]; }   // API: filtro de 2 polos (3er armonico cae ~40 dB de 100 Hz a 1 kHz)

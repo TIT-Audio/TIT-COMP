@@ -260,6 +260,15 @@ inline void derive (Settings& s) noexcept
 }
 
 
+// FET / FET B con el boton 20 y con ALL: color medido aparte (tonos de 1 kHz de -50 a -2 dBFS; ajuste de los armonicos 2 a 5 a unos 6 dB rms)
+struct FetColor { double c1, c2, c3, ripK, asym; };
+inline bool fetHigh (const Settings& s) noexcept { return (s.mode == FET || s.mode == FETB) && (s.fetAll || s.ratio > 15.0); }
+inline FetColor fetColor (const Settings& s) noexcept
+{
+    if (s.mode == FETB) return s.fetAll ? FetColor { 0.01147, 0.00205, 0.00032, 0.0372, 1.0 } : FetColor { 0.00336, 0.00336, 0.00556, 0.0206, 0.933 };
+    return s.fetAll ? FetColor { 0.01187, 0.02243, 0.0262, 0.0628, 1.0 } : FetColor { 0.0105, 0.00751, 0.01953, 0.0177, 1.0 };
+}
+
 // ---- Color: saturación / timbre de cada compresor (medido con tonos de 100 Hz, 1 kHz y 5 kHz a -30..0 dBFS; apagado por defecto) ----
 // Antes de la reducción de ganancia (señal de entrada x, 0 dBFS = 1.0)
 inline double colorPre (const Settings& s, double x) noexcept
@@ -268,9 +277,11 @@ inline double colorPre (const Settings& s, double x) noexcept
     switch (s.mode)
     {
         case VARI: return x + 0.009 * s.colA * x * x - 0.113 * s.colA * s.colA * x * x * x;   // polinomio estático de la célula de ganancia (independiente de la frecuencia); medido con Input Gain 0 y ~10: a 0 dBFS con Input Gain 0 el 2º armónico da -47 dB y el 3º -30 dB
-        case FET:  return x + std::clamp (0.0027 + 0.000565 * (40.0 - s.fin), 0.0027, 0.02) * x * x;   // 2o armonico del FET segun el Input (medido: 0.0027 / 0.014 / 0.02 con Input ~40 / ~20 / ~3); antes 0.012 fijo
+        case FET:  if (s.fetAll) return x + fetColor (s).c1 * x * x;
+                   return x + std::clamp (0.0027 + 0.000565 * (40.0 - s.fin), 0.0027, 0.02) * x * x;   // 2o armonico del FET segun el Input (medido: 0.0027 / 0.014 / 0.02 con Input ~40 / ~20 / ~3); antes 0.012 fijo
         //                                                 // 2º armónico referido a la entrada (-43.5 dB a 0 dBFS comprimiendo, medido con el 1176 FET)
-        case FETB: return x + 0.0028 * x * x;                                                // 2o armonico de FET B medido (a 1 kHz -54 dB a 0 dBFS; cae mas despacio que x^2 por la parte de salida); los graves salen de la modulacion (PluginProcessor)
+        case FETB: if (fetHigh (s)) return x + fetColor (s).c1 * x * x;
+                   return x + 0.0028 * x * x;                                                // 2o armonico de FET B medido (a 1 kHz -54 dB a 0 dBFS; cae mas despacio que x^2 por la parte de salida); los graves salen de la modulacion (PluginProcessor)
         default:   return x;
     }
 }
@@ -280,8 +291,10 @@ inline double colorPost (const Settings& s, double y) noexcept
     if (! s.color) return y;
     switch (s.mode)
     {
-        case FET:  return y - 0.003 * y * y * y;      // 3er armónico referido a la salida (-66 dB con la salida a -11 dBFS)
-        case FETB: return y + 0.00546 * y * y - 0.004 * y * y * y;   // 2o armonico referido a la salida + 3er armonico estatico bajo; el resto sale del detector rapido (PluginProcessor)
+        case FET:  if (fetHigh (s)) { const FetColor f = fetColor (s); return y + f.c2 * y * y - f.c3 * y * y * y; }
+                   return y - 0.003 * y * y * y;      // 3er armónico referido a la salida (-66 dB con la salida a -11 dBFS)
+        case FETB: if (fetHigh (s)) { const FetColor f = fetColor (s); return y + f.c2 * y * y - f.c3 * y * y * y; }
+                   return y + 0.00546 * y * y - 0.004 * y * y * y;   // 2o armonico referido a la salida + 3er armonico estatico bajo; el resto sale del detector rapido (PluginProcessor)
         case DXX:  return y + 0.0043 * y * y - 0.026 * y * y * y;   // 3er armónico -71 dB (1 y 5 kHz); a 100 Hz el -47 dB sale de la modulación de ganancia del detector
         case SL:   return y - 0.0065 * y * y * y;                    // 3er armónico -62 dB con la salida a -3 dBFS (solo etapa analógica, igual en todas las frecuencias)
         case OPTO: { const double v = y + 0.0223 * y * y;   // etapa de valvula (medido en el LA-2A comprimiendo, 100 Hz / 1 kHz / 5 kHz a -30..0 dBFS): 2o armonico -46..-52 dB y 3o que sube ~2.6 dB por dB hasta -37..-43 dB; sin dependencia de la frecuencia
@@ -634,6 +647,22 @@ inline Coefs makeCoefs (const Settings& s, double fs) noexcept
         c.dual = true; c.wFast = 0.67 * (1.0 - u);   // ajustado a las rafagas medidas con el mando rapido: ~67 % con 0.05 s y cola de ~0.7 s
         c.aRf = std::exp (-1.0 / ((0.05 + 0.05 * u) * fs));
         c.tauSlowBase = 0.7 + 0.55 * u; c.k0 = 1.0; c.k1 = 0.0;
+    }
+    if (fet && (s.fetAll || s.ratio > 15.0))
+    {   // FET y FET B con el boton 20 y con ALL (medido con rafagas de 1 kHz de -24 y -6 dBFS, mandos Attack y Release en los dos extremos): los dos son mas rapidos que 4/8/12, y ALL suelta mucho mas deprisa
+        //                  ataque ms (7 / 1), peso rapido, constante rapida s, constante lenta s  (release rapido / lento)
+        struct T { double atk, wf, tf, ts; };
+        static const T fA[2][2][2] = { { { { 0.217, 0.86, 0.0679, 1.148 }, { 0.391, 0.11, 0.0603, 1.185 } }, { { 0.622, 1.00, 0.0206, 0.180 }, { 2.060, 0.00, 0.1224, 0.070 } } },
+                                       { { { 0.259, 0.87, 0.0917, 0.574 }, { 0.542, 0.00, 0.1510, 0.905 } }, { { 0.363, 0.68, 0.0383, 0.038 }, { 1.107, 0.00, 0.1419, 0.473 } } } };
+        const T& f = fA[s.mode == FETB ? 1 : 0][s.fetAll ? 1 : 0][0]; const T& l = fA[s.mode == FETB ? 1 : 0][s.fetAll ? 1 : 0][1];
+        const double ua = std::clamp ((s.attackMs - 0.02) / 0.78, 0.0, 1.0);
+        const double ur = std::log (std::clamp (s.releaseMs, 50.0, 1100.0) / 50.0) / std::log (1100.0 / 50.0);
+        auto lg = [] (double a, double b, double u) { return std::exp ((1.0 - u) * std::log (a) + u * std::log (b)); };
+        const double atk = lg (f.atk, l.atk, ua);
+        c.aA = std::exp (-1.0 / (atk * 0.001 * fs)); c.aAs = c.aA;
+        c.dual = true; c.wFast = f.wf + (l.wf - f.wf) * ur;
+        c.aRf = std::exp (-1.0 / (lg (f.tf, l.tf, ur) * fs));
+        c.tauSlowBase = lg (f.ts, l.ts, ur); c.k0 = 1.0; c.k1 = 0.0;
     }
     else if (s.mode == VARI)
     {   // variable-mu medido (G y B): Time Constant 1..4 = exponencial unica de 0.10/0.30/0.87/1.70 s sin memoria;
