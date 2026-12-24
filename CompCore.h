@@ -648,13 +648,25 @@ inline Coefs makeCoefs (const Settings& s, double fs) noexcept
         c.aRf = std::exp (-1.0 / ((0.05 + 0.05 * u) * fs));
         c.tauSlowBase = 0.7 + 0.55 * u; c.k0 = 1.0; c.k1 = 0.0;
     }
-    if (fet && (s.fetAll || s.ratio > 15.0))
-    {   // FET y FET B con el boton 20 y con ALL (medido con rafagas de 1 kHz de -24 y -6 dBFS, mandos Attack y Release en los dos extremos): los dos son mas rapidos que 4/8/12, y ALL suelta mucho mas deprisa
-        //                  ataque ms (7 / 1), peso rapido, constante rapida s, constante lenta s  (release rapido / lento)
+    if (fet)
+    {   // FET y FET B medidos con rafagas de 1 kHz (-24 y -6 dBFS) con Attack y Release a tope en los dos extremos, para cada boton de ratio (4/8/12/20) y para ALL:
+        //   ataque ms (hasta el 63 %, mando 7 / mando 1), peso de la parte rapida del release, constante rapida s, constante lenta s (release rapido / lento)
+        //   con 20 y ALL el ataque y el release son mas rapidos que con 4/8/12; con ALL el release es muy corto
         struct T { double atk, wf, tf, ts; };
-        static const T fA[2][2][2] = { { { { 0.217, 0.86, 0.0679, 1.148 }, { 0.391, 0.11, 0.0603, 1.185 } }, { { 0.622, 1.00, 0.0206, 0.180 }, { 2.060, 0.00, 0.1224, 0.070 } } },
-                                       { { { 0.259, 0.87, 0.0917, 0.574 }, { 0.542, 0.00, 0.1510, 0.905 } }, { { 0.363, 0.68, 0.0383, 0.038 }, { 1.107, 0.00, 0.1419, 0.473 } } } };
-        const T& f = fA[s.mode == FETB ? 1 : 0][s.fetAll ? 1 : 0][0]; const T& l = fA[s.mode == FETB ? 1 : 0][s.fetAll ? 1 : 0][1];
+        static const T tb[2][5][2] =
+{ { { { 0.320, 0.79, 0.0695, 1.134 }, { 1.788, 0.11, 0.0416, 2.090 } },
+        { { 0.273, 0.83, 0.0697, 1.114 }, { 1.743, 0.11, 0.0436, 2.055 } },
+        { { 0.249, 0.86, 0.0676, 1.380 }, { 0.815, 0.13, 0.0500, 1.842 } },
+        { { 0.209, 0.83, 0.0425, 0.820 }, { 0.524, 0.25, 0.0103, 1.951 } },
+        { { 0.203, 1.00, 0.0220, 0.697 }, { 3.983, 0.00, 0.2779, 0.077 } } },
+      { { { 0.362, 0.77, 0.1269, 0.527 }, { 1.639, 0.00, 0.1688, 1.751 } },
+        { { 0.363, 0.79, 0.1074, 0.585 }, { 1.291, 0.02, 0.0721, 1.552 } },
+        { { 0.288, 0.87, 0.1106, 0.585 }, { 0.845, 0.00, 0.1367, 1.292 } },
+        { { 0.260, 0.86, 0.0887, 0.560 }, { 0.850, 0.05, 0.0892, 1.154 } },
+        { { 0.030, 1.00, 0.0462, 0.787 }, { 1.108, 0.00, 0.1870, 0.679 } } } };
+        const int pi = s.mode == FETB ? 1 : 0;
+        const int ci = s.fetAll ? 4 : (s.ratio < 6.0 ? 0 : (s.ratio < 10.0 ? 1 : (s.ratio < 15.0 ? 2 : 3)));
+        const T& f = tb[pi][ci][0]; const T& l = tb[pi][ci][1];
         const double ua = std::clamp ((s.attackMs - 0.02) / 0.78, 0.0, 1.0);
         const double ur = std::log (std::clamp (s.releaseMs, 50.0, 1100.0) / 50.0) / std::log (1100.0 / 50.0);
         auto lg = [] (double a, double b, double u) { return std::exp ((1.0 - u) * std::log (a) + u * std::log (b)); };
