@@ -146,7 +146,7 @@ TitCompEditor::TitCompEditor (TitCompProcessor& p) : AudioProcessorEditor (&p), 
     presetMenuBtn.onClick = [this] { showPresetMenu(); };
     refreshPresets();
     addAndMakeVisible (listenBtn); addAndMakeVisible (autoGainBtn); addAndMakeVisible (autoThrBtn); addAndMakeVisible (autoBtn); addAndMakeVisible (onBtn); addAndMakeVisible (deleteBtn);
-    addChildComponent (fastBtn); addChildComponent (loudBtn); addChildComponent (oldBtn); addChildComponent (kneeBtn);
+    addChildComponent (fastBtn); addChildComponent (allBtn); addChildComponent (loudBtn); addChildComponent (oldBtn); addChildComponent (kneeBtn);
     kneeBtn.onClick = [this] { const int k = (juce::roundToInt (proc.apvts.getRawParameterValue ("apknee")->load()) + 1) % 3; setParamGesture ("apknee", (float) k); };
     loudBtn.onClick = [this] { const int k = (juce::roundToInt (proc.apvts.getRawParameterValue ("apthrust")->load()) + 1) % 3; setParamGesture ("apthrust", (float) k); };
     autoGainBtn.setTooltip (tr ("Autogain: iguala el nivel de salida al de entrada", "Autogain: matches the output level to the input level"));
@@ -170,6 +170,7 @@ TitCompEditor::TitCompEditor (TitCompProcessor& p) : AudioProcessorEditor (&p), 
     autoGainAtt = std::make_unique<ButtonAtt> (proc.apvts, "autogain", autoGainBtn);
     autoThrAtt  = std::make_unique<ButtonAtt> (proc.apvts, "autothr", autoThrBtn);
     fastAtt     = std::make_unique<ButtonAtt> (proc.apvts, "slfast", fastBtn);
+    allAtt      = std::make_unique<ButtonAtt> (proc.apvts, "fetall", allBtn);
     oldAtt      = std::make_unique<ButtonAtt> (proc.apvts, "apold", oldBtn);
 
     deleteBtn.onClick = [this] { deleteBand (selected); };
@@ -404,6 +405,7 @@ void TitCompEditor::applyModePreset (int mode)
     if (mode == UP) { setParamGesture ("thr", -40.f); setParamGesture ("range", 12.f); setParamGesture ("mix", 100.f); setParamGesture ("link", 100.f); }
     if (mode == AP) { setParamGesture ("apthr", 10.f); setParamGesture ("apratio", 4.f); setParamGesture ("apknee", 0.f); setParamGesture ("apthrust", 0.f); setParamGesture ("apold", 0.f); }
     if (mode == SL) { setParamGesture ("slthr", 10.f); setParamGesture ("slratio", 4.f); setParamGesture ("slfast", 0.f); }
+    if (mode == FET || mode == FETB) setParamGesture ("fetall", 0.f);
     const auto& p = presets[mode];
     setParamGesture ("ratio",   (float) p.ratio);
     setParamGesture ("knee",    (float) p.knee);
@@ -520,7 +522,9 @@ void TitCompEditor::layoutKnobs()
     // botones Auto Release (y Fast Attack del SL TIT) justo debajo del mando de release
     const auto specs = slotSpecs (slotMode);
     for (int i = 0; i < (int) specs.size() && i < 8; ++i)
-        if (juce::String (specs[(size_t) i].id) == "release")
+        if (juce::String (specs[(size_t) i].id) == "ratio")
+            allBtn.setBounds (knobs[(size_t) i].s.getX(), S (466), S (90), S (22));
+        else if (juce::String (specs[(size_t) i].id) == "release")
         {
             autoBtn.setBounds (knobs[(size_t) i].s.getX(), S (466), S (90), S (22));
             fastBtn.setBounds (knobs[(size_t) i].s.getX(), S (466), S (110), S (22));
@@ -534,7 +538,7 @@ void TitCompEditor::enforceModeLimits()
     titc::Settings s;
     s.mode = (int) std::lround (raw ("mode"));
     s.ratio = raw ("ratio"); s.knee = raw ("knee"); s.attackMs = raw ("attack"); s.releaseMs = raw ("release");
-    s.holdMs = raw ("hold"); s.autoRel = raw ("autorel") > 0.5; s.slFast = raw ("slfast") > 0.5;
+    s.holdMs = raw ("hold"); s.autoRel = raw ("autorel") > 0.5; s.slFast = raw ("slfast") > 0.5; s.fetAll = raw ("fetall") > 0.5;
     s.apKnee = (int) std::lround (raw ("apknee")); s.apThrust = (int) std::lround (raw ("apthrust"));
     titc::Settings c = s;
     titc::constrain (c);
@@ -567,6 +571,7 @@ void TitCompEditor::enforceModeLimits()
     autoBtn.setVisible (lk.autoRel);
     en (autoBtn, lk.autoRel);
     fastBtn.setVisible (s.mode == SL);
+    allBtn.setVisible (s.mode == FET || s.mode == FETB);
     loudBtn.setVisible (s.mode == AP); oldBtn.setVisible (s.mode == AP); kneeBtn.setVisible (s.mode == AP);
     if (s.mode == AP)
     {

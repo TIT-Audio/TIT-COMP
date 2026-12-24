@@ -17,6 +17,7 @@ struct Settings
     bool   autoRel = false;  // release automático (Clean y VCA TIT)
     // mandos propios de cada compresor original
     double fin = 36.0, fout = 19.0;   // FET: Input y Output (0..48)
+    bool   fetAll = false;            // FET / FET B: modo ALL (los cuatro botones de ratio pulsados)
     double gain = 26.0;               // opto: Gain 0..100
     double pr = 40.0;                 // opto: Peak Reduction 0..100
     double vin = 0.0, vthr = 10.0;    // variable-mu: Input Gain (atenuación 0..20) y Threshold 0..10
@@ -79,7 +80,7 @@ inline void constrain (Settings& s) noexcept
         case FET:
         case FETB:
             s.attackMs = std::clamp (s.attackMs, 0.02, 0.8); s.releaseMs = std::clamp (s.releaseMs, 50.0, 1100.0);
-            s.ratio = snapLog (s.ratio, fetRat, 4); s.knee = 3.0; s.holdMs = 0.0; break;
+            s.ratio = snapLog (s.ratio, fetRat, 4); s.knee = (s.fetAll || s.ratio > 15.0) ? 1.0 : 3.0; s.holdMs = 0.0; break;   // medido (1176 Collection y Rev A): con el 20 y con ALL la rodilla es de ~1 dB; con 4/8/12 sigue en 3 dB
         case OPTO:
             s.attackMs = 0.5; s.releaseMs = 1500.0; s.ratio = 4.34; s.knee = 7.28; s.holdMs = 0.0; break;   // curva medida (Peak Reduction 35/50/68/85, tonos de 1 kHz): ratio 4.3:1, rodilla 7.3 dB, error 0.2 dB
         case MU:
@@ -215,7 +216,7 @@ inline void derive (Settings& s) noexcept
             static const double ix[] = { 0.0, 12.0, 28.0, 36.0, 48.0 }, iy[] = { -60.0, -42.0, -30.0, -14.2, -2.0 };
             const double x = 48.0 - std::clamp (s.fin, 0.0, 48.0); int i = 1; while (x > ix[i]) ++i;   // Input: derecha = mas entrada = mas compresion
             s.thr = iy[i - 1] + (x - ix[i - 1]) / (ix[i] - ix[i - 1]) * (iy[i] - iy[i - 1]);
-            s.makeupDb = (s.fout - 29.0) * 0.834; break;   // Output: derecha = mas nivel
+            s.makeupDb = (s.fout - 29.0) * 0.834 + (s.fetAll ? (s.mode == FETB ? 0.8 : 1.2) : 0.0); break;   // Output: derecha = mas nivel; ALL sube la ganancia lineal ~1.2 dB (FET) / ~0.8 dB (FET B), medido
         }
         case OPTO:
         {   // opto: Peak Reduction (medido en 0/25/50/75/100; en 0 casi no comprime) y Gain independiente de la detección:
@@ -450,7 +451,9 @@ inline double gainReductionDb (double x, const Settings& s) noexcept
     }
     double R = std::max (1.0, s.ratio);
     if (s.mode == VCA) R = s.ratio < 3.0 ? 2.54 : (s.ratio < 7.0 ? 3.47 : 7.49);   // medido en el SSL G de Waves: pendiente efectiva de los botones 2/4/10
-    if (s.mode == FET) R = std::pow (R, 1.1);    // FET (LN) medido: la pendiente efectiva de los botones 4/8/12/20 sube a ~5/10/15/27:1   // medido en el VCA bus: ratio 2/4/10 se comporta como ~1.8/3.3/7
+    if (s.mode == FETB && s.ratio > 15.0) R = 31.0;   // medido en el Rev A: el boton 20 tiene una pendiente efectiva de ~31:1
+    if (s.fetAll) R = (s.mode == FETB ? 22.8 : 24.8);   // medido: ALL ~23-25:1
+    else if (s.mode == FET) R = std::pow (R, 1.1);    // FET (LN) medido: la pendiente efectiva de los botones 4/8/12/20 sube a ~5/10/15/27:1   // medido en el VCA bus: ratio 2/4/10 se comporta como ~1.8/3.3/7
     double thr = s.thr;
     if (s.mode == VCA)
         thr = (s.ratio < 3.0 ? -25.45 : (s.ratio < 7.0 ? -23.83 : -21.23)) + 1.489 * std::clamp (s.thr, -15.0, 15.0);   // medido: umbral efectivo = base del boton de ratio + 1.489 dB por unidad del mando (-15..+15)
@@ -462,7 +465,7 @@ inline double gainReductionDb (double x, const Settings& s) noexcept
     if (s.mode == FET || s.mode == FETB)
     {   // FET medido (LN y Rev A): al subir el boton de ratio (4/8/12/20) el umbral efectivo sube ~0/2.9/3.8/5.3 dB
         static const double rx[] = { 4.0, 8.0, 12.0, 20.0 }, ry[] = { 0.0, 2.9, 3.8, 5.3 };
-        thr += logTable (std::max (1.0, s.ratio), rx, ry, 4);
+        thr += s.fetAll ? (s.mode == FETB ? 1.5 : 1.14) : logTable (std::max (1.0, s.ratio), rx, ry, 4);   // ALL: umbral ~4 dB mas bajo que el 20 (medido)
     }
     const double W = effectiveKnee (s), over = x - thr;
     double out;
