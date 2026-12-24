@@ -464,7 +464,11 @@ inline double gainReductionDb (double x, const Settings& s) noexcept
     }
     double R = std::max (1.0, s.ratio);
     if (s.mode == VCA) R = s.ratio < 3.0 ? 2.54 : (s.ratio < 7.0 ? 3.47 : 7.49);   // medido en el SSL G de Waves: pendiente efectiva de los botones 2/4/10
-    if (s.mode == FETB && s.ratio > 15.0) R = 31.0;   // medido en el Rev A: el boton 20 tiene una pendiente efectiva de ~31:1
+    if (s.mode == FETB)
+    {   // medido en el Rev A con rampa de 1 kHz: la pendiente efectiva de los botones 4/8/12/20 es ~5.7/10/15.4/31:1
+        static const double bx[] = { 4.0, 8.0, 12.0, 20.0 }, by[] = { 5.7, 10.05, 15.4, 31.0 };
+        R = logTable (std::clamp (s.ratio, 4.0, 20.0), bx, by, 4);
+    }
     if (s.fetAll) R = (s.mode == FETB ? 22.8 : 24.8);   // medido: ALL ~23-25:1
     else if (s.mode == FET) R = std::pow (R, 1.1);    // FET (LN) medido: la pendiente efectiva de los botones 4/8/12/20 sube a ~5/10/15/27:1   // medido en el VCA bus: ratio 2/4/10 se comporta como ~1.8/3.3/7
     double thr = s.thr;
@@ -478,7 +482,8 @@ inline double gainReductionDb (double x, const Settings& s) noexcept
     if (s.mode == FET || s.mode == FETB)
     {   // FET medido (LN y Rev A): al subir el boton de ratio (4/8/12/20) el umbral efectivo sube ~0/2.9/3.8/5.3 dB
         static const double rx[] = { 4.0, 8.0, 12.0, 20.0 }, ry[] = { 0.0, 2.9, 3.8, 5.3 };
-        thr += s.fetAll ? (s.mode == FETB ? 1.5 : 1.14) : logTable (std::max (1.0, s.ratio), rx, ry, 4);   // ALL: umbral ~4 dB mas bajo que el 20 (medido)
+        static const double bry[] = { -2.39, 0.47, 4.06, 5.70 };   // Rev A: umbral efectivo segun el boton de ratio (con las pendientes de arriba)
+        thr += s.fetAll ? (s.mode == FETB ? 1.5 : 1.14) : logTable (std::max (1.0, s.ratio), rx, s.mode == FETB ? bry : ry, 4);   // ALL: umbral ~4 dB mas bajo que el 20 (medido)
     }
     const double W = effectiveKnee (s), over = x - thr;
     double out;
