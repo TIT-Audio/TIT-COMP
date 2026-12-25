@@ -261,7 +261,7 @@ inline void derive (Settings& s) noexcept
             s.makeupDb = s.muMk; break;   // medido (Thresh al minimo): Input Trim +/-24 no cambia el nivel de salida, solo la cantidad de compresion
         }
         case DXX:   // compresor VCA de referencia medido: Threshold en dBFS directo (knob .01..3 V: -58.3..-8.7 dBFS, 1 = -18.26); Output Gain -20..+20
-            s.makeupDb = std::clamp (s.outParam, -20.0, 20.0); break;
+            s.makeupDb = std::clamp (s.outParam, -20.0, 20.0) + 0.33; break;   // medido con el original: ganancia unidad +0.33 dB
         case AP:    // compresor de bus API medido: umbral efectivo = mando - 23.7 dB; Thrust filtra el detector (normal plano; med y loud realzan agudos y cortan graves), Type old 3.8 dB; Output -24..+24
             s.thr = s.apThr - 23.7 + (s.apOld ? (s.apThrust == 2 ? -2.32 : (s.apThrust == 1 ? 0.24 : 0.38)) : (s.apThrust == 2 ? 0.87 : (s.apThrust == 1 ? 0.24 : 1.13))) - (s.apOld ? apOldThrShift (s.apRatio) - apOldRatioThrCorr (s.apRatio) : -apRatioThrCorr (s.apRatio));   // el filtro del detector (Thrust) aporta su ganancia a 1 kHz (0 / 0.23 / 5.0 dB)
             s.makeupDb = std::clamp (s.outParam, -24.0, 24.0) + apRestGain (s.apThr, s.apRatio, s.apOld); break;
@@ -520,6 +520,8 @@ struct OptoSide { double lfDb, lfHz, hfDb, hfHz; };
 inline OptoSide optoSide() noexcept { return { 6.691, 203.4, -3.443, 16315.0 }; }
 // VCA TIT: el detector del SSL G de Waves comprime ~1.3 / 2.0 / 2.3 dB mas a 5 / 10 / 15 kHz que a 1 kHz (medido con tonos de 100 Hz a 18 kHz); aprox. un realce de agudos de +2.6 dB desde ~5.4 kHz
 inline OptoSide vcaSide() noexcept { return { 0.0, 200.0, 2.62, 5357.0 }; }
+// DXX TIT: el detector del compresor de referencia comprime menos los agudos (medido: -0.3 / -0.8 / -1.4 / -1.7 dB de nivel de deteccion a 5 / 10 / 15 / 18 kHz respecto a 1 kHz)
+inline OptoSide dxxSide() noexcept { return { 0.0, 200.0, -3.0, 13456.0 }; }
 
 // Detector de potencia: tiempos de subida y bajada (ms) y corrección para que un seno a fondo de escala lea 0 dB
 struct DetectorTimes { double atkMs, relMs, offsetDb; };

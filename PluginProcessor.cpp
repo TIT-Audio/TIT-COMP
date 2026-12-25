@@ -217,7 +217,7 @@ void TitCompProcessor::processCore (juce::dsp::AudioBlock<float>& m, juce::dsp::
     const double aDA = std::exp (-1.0 / (dt.atkMs * 0.001 * osFs));
     const double aDR = std::exp (-1.0 / (dt.relMs * 0.001 * osFs));
     const Coefs cc = makeCoefs (s, osFs);
-    const auto os_ = s.mode == VCA ? vcaSide() : optoSide();
+    const auto os_ = s.mode == VCA ? vcaSide() : s.mode == DXX ? dxxSide() : optoSide();
     struct { double al, ah, gl, gh; } optA { std::exp (-2.0 * 3.14159265358979 * os_.lfHz / osFs), std::exp (-2.0 * 3.14159265358979 * os_.hfHz / osFs), std::pow (10.0, os_.lfDb / 20.0), std::pow (10.0, os_.hfDb / 20.0) };
 
     const double opRipA = std::exp (-1.0 / ((s.mode == VCA ? 8.0e-3 : s.mode == AP ? 1.5e-3 : (s.mode == FET || s.mode == FETB) ? 0.42e-3 : 0.3e-3) * osFs));
@@ -247,7 +247,7 @@ void TitCompProcessor::processCore (juce::dsp::AudioBlock<float>& m, juce::dsp::
             const double x = (double) sc.getSample (ch, i);
             blockPk = std::max (blockPk, std::abs (x));
             double xd = x;
-            if (s.mode == OPTO || s.mode == VCA)
+            if (s.mode == OPTO || s.mode == VCA || s.mode == DXX)
             {   // detector no plano (graves mas sensibles, agudos algo menos): xd = x + (gl-1)*pasa-bajos + (gh-1)*pasa-altos
                 optLpL[(size_t) ch] = optA.al * optLpL[(size_t) ch] + (1.0 - optA.al) * x;
                 optLpH[(size_t) ch] = optA.ah * optLpH[(size_t) ch] + (1.0 - optA.ah) * x;
