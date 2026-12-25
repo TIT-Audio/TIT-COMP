@@ -380,8 +380,8 @@ void TitCompEditor::applyModePreset (int mode)
     static const P presets[NumModes] = {
         { 4.0,  6.0, 10.0,  120.0, 0.0 },   // Clean (no se toca)
         { 4.0,  4.0,  3.0,  300.0, 0.0 },   // VCA TIT (rodilla ~4 dB medida)
-        { 4.0,  3.0,  0.2,  200.0, 0.0 },   // FET TIT
-        { 4.0,  3.0,  0.15, 180.0, 0.0 },   // FET TIT B
+        { 4.0,  3.0,  0.02,  50.0, 0.0 },   // FET TIT (arranque: ataque y release al minimo)
+        { 4.0,  3.0,  0.02,  50.0, 0.0 },   // FET TIT B (arranque: ataque y release al minimo)
         { 3.0, 12.0, 10.0, 1500.0, 0.0 },   // OP TIT
         { 6.5, 9.0,  1.5,  100.0, 0.0 },   // FAIR TIT (variable-mu medido)
         { 2.0, 20.0, 1.0,  500.0, 0.0 },   // TIT MU
@@ -396,7 +396,7 @@ void TitCompEditor::applyModePreset (int mode)
     if (prevMode == UP && mode != UP) setParamGesture ("range", 60.f);   // el Range de UPWARD (aumento maximo) no se arrastra a los otros modos
     if (mode == Clean || mode == DIG) { setParamGesture ("thr", -18.f); if (mode == DIG) { setParamGesture ("dknee", 6.f); setParamGesture ("ratio", 4.f); setParamGesture ("attack", 10.f); setParamGesture ("release", 120.f); } return; }
     if (mode == VCA)  setParamGesture ("thr", 15.f);
-    if (mode == FET || mode == FETB) { setParamGesture ("fin", 12.f); setParamGesture ("fout", 29.f); }
+    if (mode == FET || mode == FETB) { setParamGesture ("fin", 2.6f); setParamGesture ("fout", 32.2f); }
     if (mode == OPTO) { setParamGesture ("pr", 40.f); setParamGesture ("gain", 26.f); }
     if (mode == MU) { setParamGesture ("mutrim", 0.f); setParamGesture ("muthr", 10.f); setParamGesture ("muatt", 3.f); setParamGesture ("murec", 3.f);
                       setParamGesture ("mumk", 0.f); setParamGesture ("mufilt", 0.f); setParamGesture ("mix", 100.f); setParamGesture ("link", 100.f); }
