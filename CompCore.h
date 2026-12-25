@@ -483,7 +483,8 @@ inline double gainReductionDb (double x, const Settings& s) noexcept
         return std::clamp (gr, 0.0, std::max (0.0, s.range));
     }
     double R = std::max (1.0, s.ratio);
-    if (s.mode == VCA) R = s.ratio < 3.0 ? 2.54 : (s.ratio < 7.0 ? 3.47 : 7.49);   // medido en el SSL G de Waves: pendiente efectiva de los botones 2/4/10
+    const double vcaU = (s.mode == VCA && s.ratio >= 3.0 && s.ratio < 7.0) ? std::clamp (std::log (std::max (s.attackMs, 10.0) / 10.0) / std::log (3.0), 0.0, 1.0) : 0.0;   // boton 4 con ataque lento: la pendiente del original baja (medido con ataque 30 ms: ~2.56:1)
+    if (s.mode == VCA) R = s.ratio < 3.0 ? 2.54 : (s.ratio < 7.0 ? 3.47 + vcaU * (2.56 - 3.47) : 7.49);   // medido en el SSL G de Waves: pendiente efectiva de los botones 2/4/10
     if (s.mode == FETB)
     {   // medido en el Rev A con rampa de 1 kHz: la pendiente efectiva de los botones 4/8/12/20 es ~5.7/10/15.4/31:1
         static const double bx[] = { 4.0, 8.0, 12.0, 20.0 }, by[] = { 5.7, 10.05, 15.4, 31.0 };
@@ -493,7 +494,7 @@ inline double gainReductionDb (double x, const Settings& s) noexcept
     else if (s.mode == FET) R = std::pow (R, 1.1);    // FET (LN) medido: la pendiente efectiva de los botones 4/8/12/20 sube a ~5/10/15/27:1   // medido en el VCA bus: ratio 2/4/10 se comporta como ~1.8/3.3/7
     double thr = s.thr;
     if (s.mode == VCA)
-        thr = (s.ratio < 3.0 ? -25.45 : (s.ratio < 7.0 ? -23.83 : -21.23)) + 1.489 * std::clamp (s.thr, -15.0, 15.0);   // medido: umbral efectivo = base del boton de ratio + 1.489 dB por unidad del mando (-15..+15)
+        thr = (s.ratio < 3.0 ? -25.45 : (s.ratio < 7.0 ? -23.83 + vcaU * (-26.6 + 23.83) : -21.23)) + 1.489 * std::clamp (s.thr, -15.0, 15.0);   // medido: umbral efectivo = base del boton de ratio + 1.489 dB por unidad del mando (-15..+15)
     if (s.mode == VCA)
     {   // medido en el SSL G: la reduccion estable crece al acortar el ataque (mando 0.3/1/3/10/30 ms: +1.5/+1.3/+0.9/0/-2.0 dB respecto a 10 ms)
         static const double ax[] = { 0.1, 0.3, 1.0, 3.0, 10.0, 30.0 }, ay[] = { 1.6, 1.53, 1.34, 0.89, 0.0, -2.03 };
@@ -517,6 +518,8 @@ inline double gainReductionDb (double x, const Settings& s) noexcept
 // TUBE TIT: el detector del original no es plano en frecuencia (medido con tonos de 100 Hz a 18 kHz y con musica): comprime mas con graves (~+2 a +4 dB de reduccion a 100 Hz) y algo menos en agudos
 struct OptoSide { double lfDb, lfHz, hfDb, hfHz; };
 inline OptoSide optoSide() noexcept { return { 6.691, 203.4, -3.443, 16315.0 }; }
+// VCA TIT: el detector del SSL G de Waves comprime ~1.3 / 2.0 / 2.3 dB mas a 5 / 10 / 15 kHz que a 1 kHz (medido con tonos de 100 Hz a 18 kHz); aprox. un realce de agudos de +2.6 dB desde ~5.4 kHz
+inline OptoSide vcaSide() noexcept { return { 0.0, 200.0, 2.62, 5357.0 }; }
 
 // Detector de potencia: tiempos de subida y bajada (ms) y corrección para que un seno a fondo de escala lea 0 dB
 struct DetectorTimes { double atkMs, relMs, offsetDb; };
