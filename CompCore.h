@@ -523,7 +523,7 @@ inline DetectorTimes detectorFor (int mode) noexcept
         case VCA:  return { 1.0, 1.0,  3.01 };
         case FET:  return { 0.02, 3.0,  0.0 };
         case FETB: return { 0.02, 3.0,  0.0 };
-        case OPTO: return { 0.8, 2.0, 3.01 };   // ajustado a la prueba B (ataque ~70 % en 5 ms) sin romper la curva estatica
+        case OPTO: return { 0.494, 0.406, 3.01 };   // ajustado con musica (batería) y rafagas/escalones del LA-2A Tube: con musica la reduccion varia mucho menos que con tonos
         case VARI: return { 1.0, 20.0, 0.39 };   // medido: la reducción no depende de la frecuencia (31 Hz..12 kHz); detector de pico con subida de 1 ms y bajada de 20 ms
         case MU:   return { 1.0, 1.0,  3.01 };
         case DXX:  return { 35.0, 35.0, 3.01 };   // compresor VCA RMS de referencia: detector RMS verdadero (~35 ms en potencia); el ataque dependiente del salto y el release de ~125 dB/s salen de aqui
@@ -648,13 +648,12 @@ inline Coefs makeCoefs (const Settings& s, double fs) noexcept
         c.tauSlowBase = 2.8; c.k0 = 1.0; c.k1 = 0.0;
     }
     else if (s.mode == OPTO)
-    {   // célula óptica: la liberación es rápida al principio y luego lenta, y depende de cuánto tiempo lleva comprimiendo
-        // medido en el LA-2A (Peak Reduction 50, Compress, rafagas de 0.2 / 2 / 10 s): ataque 74 % en 2 ms y el resto en ~70 ms;
-        // liberacion de dos exponenciales: 73 % con 78 ms y 27 % con ~1.03 s (cola lenta; no depende de cuanto tiempo comprimio)
-        c.dual = true; c.wFast = 0.735;
-        c.aAs = std::exp (-1.0 / (0.04 * fs));
-        c.aRf = std::exp (-1.0 / (0.078 * fs));
-        c.tauSlowBase = std::max (1.0, s.releaseMs) * 0.001 * (1.03 / 1.5); c.k0 = 1.0; c.k1 = 0.0;
+    {   // célula óptica del LA-2A Tube, ajustada con la reduccion medida sobre musica (bateria, Compress y Limit), rafagas y escalones de tonos (Peak Reduction 0/25/50/75/100):
+        // dos ramas: una con ataque rapido y release de ~0.66 s, otra con ataque lento (~0.12 s) y release corto; con musica la reduccion casi no se mueve entre golpes (0.9 dB frente a 2 dB del ajuste anterior)
+        c.dual = true; c.wFast = 0.514;
+        c.aAs = std::exp (-1.0 / (0.117 * fs));
+        c.aRf = std::exp (-1.0 / (0.656 * fs));
+        c.tauSlowBase = 0.0274; c.k0 = 1.0; c.k1 = 0.0;
     }
     else if (s.mode == FETB)
     {   // FET (Rev A) medido: el mando lento da una exponencial de ~1.05 s (meseta inicial ~50 ms), el medio ~0.9 s,
