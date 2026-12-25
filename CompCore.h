@@ -17,6 +17,7 @@ struct Settings
     bool   autoRel = false;  // release automático (Clean y VCA TIT)
     // mandos propios de cada compresor original
     double fin = 36.0, fout = 19.0;   // FET: Input y Output (0..48)
+    bool   optLimit = false;          // OPTO (LA-2A): interruptor Compress / Limit (Limit = misma celula, curva de compresion mas fuerte)
     bool   fetAll = false;            // FET / FET B: modo ALL (los cuatro botones de ratio pulsados)
     double gain = 26.0;               // opto: Gain 0..100
     double pr = 40.0;                 // opto: Peak Reduction 0..100
@@ -82,7 +83,7 @@ inline void constrain (Settings& s) noexcept
             s.attackMs = std::clamp (s.attackMs, 0.02, 0.8); s.releaseMs = std::clamp (s.releaseMs, 50.0, 1100.0);
             s.ratio = snapLog (s.ratio, fetRat, 4); s.knee = (s.fetAll || s.ratio > 15.0) ? 1.0 : 3.0; s.holdMs = 0.0; break;   // medido (1176 Collection y Rev A): con el 20 y con ALL la rodilla es de ~1 dB; con 4/8/12 sigue en 3 dB
         case OPTO:
-            s.attackMs = 0.5; s.releaseMs = 1500.0; s.ratio = 4.34; s.knee = 7.28; s.holdMs = 0.0; break;   // curva medida (Peak Reduction 35/50/68/85, tonos de 1 kHz): ratio 4.3:1, rodilla 7.3 dB, error 0.2 dB
+            s.attackMs = 0.5; s.releaseMs = 1500.0; s.ratio = s.optLimit ? 8.29 : 4.34; s.knee = s.optLimit ? 8.76 : 7.28; s.holdMs = 0.0; break;   // curva medida (Peak Reduction 35/50/68/85, tonos de 1 kHz): ratio 4.3:1, rodilla 7.3 dB, error 0.2 dB
         case MU:
             s.attackMs = 1.0; s.releaseMs = 500.0; s.ratio = 2.0; s.knee = 20.0; s.holdMs = 0.0;
             s.muTrim = std::clamp (s.muTrim, -24.0, 24.0); s.muThr = std::clamp (s.muThr, 0.0, 10.0); s.muAtt = std::clamp (std::round (s.muAtt), 0.0, 4.0);
@@ -223,7 +224,7 @@ inline void derive (Settings& s) noexcept
             // con Gain 0 no suena nada pero la reducción sigue; con Peak Reduction al mínimo no hay compresión. Gain medido: 40 -> +6.7 dB, 100 -> +34.7 dB
             static const double px[] = { 0.0, 25.0, 50.0, 75.0, 100.0 }, py[] = { 0.0, -9.3, -22.1, -37.3, -45.3 };   // umbral (dBFS de pico de un seno) con el mando Peak Reduction en 0/25/50/75/100 (medido con rampa de niveles, Compress)
             const double x = std::clamp (s.pr, 0.0, 100.0); int i = 1; while (x > px[i]) ++i;
-            s.thr = py[i - 1] + (x - px[i - 1]) / (px[i] - px[i - 1]) * (py[i] - py[i - 1]);
+            s.thr = py[i - 1] + (x - px[i - 1]) / (px[i] - px[i - 1]) * (py[i] - py[i - 1]) + (s.optLimit ? 0.42 : 0.0);   // Limit (medido con la misma posicion de mandos): ratio efectivo ~1.9 veces el de Compress (4.9 -> 9.3), rodilla ~1.2 veces y umbral 0.4 dB mas alto; ataque y release iguales
             const double g = std::clamp (s.gain, 0.0, 100.0);
             const double at10 = 0.467 * (10.0 - 25.6);
             s.makeupDb = g < 10.0 ? -120.0 + (g / 10.0) * (at10 + 120.0) : 0.467 * (g - 25.6);

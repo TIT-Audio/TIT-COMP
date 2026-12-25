@@ -146,7 +146,7 @@ TitCompEditor::TitCompEditor (TitCompProcessor& p) : AudioProcessorEditor (&p), 
     presetMenuBtn.onClick = [this] { showPresetMenu(); };
     refreshPresets();
     addAndMakeVisible (listenBtn); addAndMakeVisible (autoGainBtn); addAndMakeVisible (autoThrBtn); addAndMakeVisible (autoBtn); addAndMakeVisible (onBtn); addAndMakeVisible (deleteBtn);
-    addChildComponent (fastBtn); addChildComponent (allBtn); addChildComponent (loudBtn); addChildComponent (oldBtn); addChildComponent (kneeBtn);
+    addChildComponent (fastBtn); addChildComponent (allBtn); addChildComponent (optLimBtn); addChildComponent (loudBtn); addChildComponent (oldBtn); addChildComponent (kneeBtn);
     kneeBtn.onClick = [this] { const int k = (juce::roundToInt (proc.apvts.getRawParameterValue ("apknee")->load()) + 1) % 3; setParamGesture ("apknee", (float) k); };
     loudBtn.onClick = [this] { const int k = (juce::roundToInt (proc.apvts.getRawParameterValue ("apthrust")->load()) + 1) % 3; setParamGesture ("apthrust", (float) k); };
     autoGainBtn.setTooltip (tr ("Autogain: iguala el nivel de salida al de entrada", "Autogain: matches the output level to the input level"));
@@ -171,6 +171,7 @@ TitCompEditor::TitCompEditor (TitCompProcessor& p) : AudioProcessorEditor (&p), 
     autoThrAtt  = std::make_unique<ButtonAtt> (proc.apvts, "autothr", autoThrBtn);
     fastAtt     = std::make_unique<ButtonAtt> (proc.apvts, "slfast", fastBtn);
     allAtt      = std::make_unique<ButtonAtt> (proc.apvts, "fetall", allBtn);
+    optLimAtt   = std::make_unique<ButtonAtt> (proc.apvts, "optlimit", optLimBtn);
     oldAtt      = std::make_unique<ButtonAtt> (proc.apvts, "apold", oldBtn);
 
     deleteBtn.onClick = [this] { deleteBand (selected); };
@@ -397,7 +398,7 @@ void TitCompEditor::applyModePreset (int mode)
     if (mode == Clean || mode == DIG) { setParamGesture ("thr", -18.f); if (mode == DIG) { setParamGesture ("dknee", 6.f); setParamGesture ("ratio", 4.f); setParamGesture ("attack", 10.f); setParamGesture ("release", 120.f); } return; }
     if (mode == VCA)  setParamGesture ("thr", 15.f);
     if (mode == FET || mode == FETB) { setParamGesture ("fin", 2.6f); setParamGesture ("fout", 32.2f); }
-    if (mode == OPTO) { setParamGesture ("pr", 40.f); setParamGesture ("gain", 26.f); }
+    if (mode == OPTO) { setParamGesture ("pr", 40.f); setParamGesture ("gain", 26.f); setParamGesture ("optlimit", 0.f); }
     if (mode == MU) { setParamGesture ("mutrim", 0.f); setParamGesture ("muthr", 10.f); setParamGesture ("muatt", 3.f); setParamGesture ("murec", 3.f);
                       setParamGesture ("mumk", 0.f); setParamGesture ("mufilt", 0.f); setParamGesture ("mix", 100.f); setParamGesture ("link", 100.f); }
     if (mode == DXX) { setParamGesture ("thr", -8.7f); setParamGesture ("dxcomp", 4.f); setParamGesture ("mix", 100.f); }
@@ -538,7 +539,7 @@ void TitCompEditor::enforceModeLimits()
     titc::Settings s;
     s.mode = (int) std::lround (raw ("mode"));
     s.ratio = raw ("ratio"); s.knee = raw ("knee"); s.attackMs = raw ("attack"); s.releaseMs = raw ("release");
-    s.holdMs = raw ("hold"); s.autoRel = raw ("autorel") > 0.5; s.slFast = raw ("slfast") > 0.5; s.fetAll = raw ("fetall") > 0.5;
+    s.holdMs = raw ("hold"); s.autoRel = raw ("autorel") > 0.5; s.slFast = raw ("slfast") > 0.5; s.fetAll = raw ("fetall") > 0.5; s.optLimit = raw ("optlimit") > 0.5;
     s.apKnee = (int) std::lround (raw ("apknee")); s.apThrust = (int) std::lround (raw ("apthrust"));
     titc::Settings c = s;
     titc::constrain (c);
@@ -572,6 +573,8 @@ void TitCompEditor::enforceModeLimits()
     en (autoBtn, lk.autoRel);
     fastBtn.setVisible (s.mode == SL);
     allBtn.setVisible (s.mode == FET || s.mode == FETB);
+    optLimBtn.setVisible (s.mode == OPTO);
+    if (s.mode == OPTO) { auto S3 = [this] (int v) { return juce::roundToInt ((double) v * scale); }; optLimBtn.setBounds (S3 (60), S3 (466), S3 (110), S3 (22)); }
     loudBtn.setVisible (s.mode == AP); oldBtn.setVisible (s.mode == AP); kneeBtn.setVisible (s.mode == AP);
     if (s.mode == AP)
     {

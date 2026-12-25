@@ -46,7 +46,7 @@ Settings TitCompProcessor::readSettings() const
     s.fin = P (apvts, "fin"); s.fout = P (apvts, "fout"); s.pr = P (apvts, "pr"); s.gain = P (apvts, "gain");
     s.muTrim = P (apvts, "mutrim"); s.muThr = P (apvts, "muthr"); s.muAtt = P (apvts, "muatt"); s.muRec = P (apvts, "murec");
     s.dxComp = P (apvts, "dxcomp"); s.muMk = P (apvts, "mumk"); s.muFilt = P (apvts, "mufilt");
-    s.slThr = P (apvts, "slthr"); s.slRatio = P (apvts, "slratio"); s.slFast = P (apvts, "slfast") > 0.5f; s.fetAll = P (apvts, "fetall") > 0.5f;
+    s.slThr = P (apvts, "slthr"); s.slRatio = P (apvts, "slratio"); s.slFast = P (apvts, "slfast") > 0.5f; s.fetAll = P (apvts, "fetall") > 0.5f; s.optLimit = P (apvts, "optlimit") > 0.5f;
     s.apThr = P (apvts, "apthr"); s.apRatio = P (apvts, "apratio"); s.apKnee = juce::roundToInt (P (apvts, "apknee"));
     s.apThrust = juce::roundToInt (P (apvts, "apthrust")); s.apOld = P (apvts, "apold") > 0.5f;
     s.vin = P (apvts, "vin"); s.vthr = P (apvts, "vthr"); s.outParam = P (apvts, "out");
