@@ -221,7 +221,7 @@ void TitCompProcessor::processCore (juce::dsp::AudioBlock<float>& m, juce::dsp::
     const double vcaRipK = 0.0428 / (std::max (s.releaseMs, 1.0) * 0.001 + 0.144);   // VCA: el 3er armonico del SSL G baja con el release (100 Hz, 0 dBFS: -28/-31/-43 dB con 0.1/0.3/1.2 s) y sube con la reduccion
     const double opRipK = s.mode == VCA ? 0.15 : s.mode == AP ? 0.02 : (s.mode == FET || s.mode == FETB) ? (fetHigh (s) ? fetColor (s).ripK : 0.033) : 0.031;
     // modo ALL (FET / FET B): la reduccion sigue la forma de onda (detector de picos rapido menos su media lenta); da la distorsion de impares y pares del original al comprimir fuerte
-    const bool allDist = s.fetAll && s.mode == FET;   // FET B: pendiente de medir el Rev A
+    const bool allDist = s.fetAll && (s.mode == FET || s.mode == FETB);
     const double allRelA = std::exp (-1.0 / (allRelMs (s) * 1.0e-3 * osFs));
     const double allLpA  = std::exp (-1.0 / (allLpMs (s) * 1.0e-3 * osFs));
     const double xLpA = std::exp (-1.0 / (1.0e-3 * osFs));
