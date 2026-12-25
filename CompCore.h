@@ -263,11 +263,11 @@ inline void derive (Settings& s) noexcept
 // FET / FET B con el boton 20 y con ALL: color medido aparte (tonos de 1 kHz de -50 a -2 dBFS; ajuste de los armonicos 2 a 5 a unos 6 dB rms)
 // FET / FET B: camino de distorsion por modulacion de ganancia (detector de picos rapido menos su media lenta).
 // ALL: la reduccion de ganancia del pico menos su media; resto de ratios: el nivel del pico en dB, activado por la reduccion real (g0). Ajustado a las armonicas medidas de los dos 1176 (50 Hz - 5 kHz, -30..-6 dBFS)
-struct FetDist { double relMs, lpMs, asym, gain, g0; bool levelBased; };
+struct FetDist { double relMs, lpMs, asym, gain, g0; bool levelBased; double lvT, lvW; };   // lvT/lvW: puerta suave por nivel (dB): por debajo de lvT casi no hay distorsion (los 1176 estan limpios a -30 dBFS)
 inline FetDist fetDistFor (const Settings& s) noexcept
 {
-    if (s.fetAll) return s.mode == FETB ? FetDist { 11.876, 112.70, 0.05013, 0.9501, 0.0, false } : FetDist { 8.162, 119.2, 0.04488, 1.0503, 0.0, false };
-    return s.mode == FETB ? FetDist { 33.308, 7.0054, 0.07132, 0.91063, 11.594, true } : FetDist { 40.801, 8.4211, 0.07642, 1.37084, 17.185, true };
+    if (s.fetAll) return s.mode == FETB ? FetDist { 11.876, 112.70, 0.05013, 0.9501, 0.0, false, -999.0, 1.0 } : FetDist { 8.162, 119.2, 0.04488, 1.0503, 0.0, false, -999.0, 1.0 };
+    return s.mode == FETB ? FetDist { 36.125, 5.6396, 0.07331, 0.7962, 1.7063, true, -21.769, 3.8417 } : FetDist { 46.139, 6.3358, 0.06991, 1.0997, 8.3416, true, -26.108, 2.9563 };
 }
 struct FetColor { double c1, c2, c3, ripK, asym; };
 inline bool fetHigh (const Settings& s) noexcept { return (s.mode == FET || s.mode == FETB) && (s.fetAll || s.ratio > 15.0); }

@@ -268,7 +268,8 @@ void TitCompProcessor::processCore (juce::dsp::AudioBlock<float>& m, juce::dsp::
                 const double grp = fd.levelBased ? levp : gainReductionDb (levp, s);
                 allLp[(size_t) ch] = allLpA * allLp[(size_t) ch] + (1.0 - allLpA) * grp;
                 const double fac = fd.g0 > 0.0 ? 1.0 - std::exp (-std::max (e, 0.0) / fd.g0) : 1.0;
-                e += fd.gain * fac * (grp - allLp[(size_t) ch]);
+                const double gate = fd.lvT < -900.0 ? 1.0 : 1.0 / (1.0 + std::exp (-(levp - fd.lvT) / fd.lvW));
+                e += fd.gain * fac * gate * (grp - allLp[(size_t) ch]);
             }
             else if (s.mode == OPTO || s.mode == VCA || s.mode == AP || s.mode == FET || s.mode == FETB)
             {   // detector rapido que deja pasar parte de la reduccion instantanea (3er armonico al comprimir): OPTO 0.3 ms/6 % (-37 / -50 / -60 dB a 100 Hz / 1 kHz / 5 kHz), VCA 1 ms/15 % (-35 / -53 / -66 dB a nivel medio), AP 2 polos de 1.5 ms/2 % (-53 / -92 / -117 dB), FET/FET B 1 ms/3 % (-47 / -66 / -78 dB a 100 Hz / 1 kHz / 5 kHz)
