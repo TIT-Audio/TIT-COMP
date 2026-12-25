@@ -13,7 +13,7 @@ Each mode copies the *dynamic behaviour* (static curve, attack, release, memory)
 |---|---|
 | **Clean** | Transparent digital compressor, every control free. |
 | **VCA TIT** | Fast, punchy bus-style VCA compressor. Attack, release (with Auto), ratio 2/4/10, make-up. |
-| **FET TIT / FET TIT B** | Very fast FET-style compressors. Input, Output, Attack 1–7, Release 1–7, ratio 4/8/12/20 and an ALL button (all ratio buttons in). |
+| **FET TIT / FET TIT B** | Very fast FET-style compressors. Input, Output, Attack 1–7, Release 1–7, ratio 4/8/12/20 and an ALL button (all ratio buttons in). ALL has its own measured steep curve and the strong low-frequency harmonic distortion of that setting (measured against a classic FET reference; close, not identical). |
 | **TUBE TIT** | Optical compressor with a two-stage release. Peak Reduction and Gain. |
 | **FAIR TIT** | Variable-mu compressor. Input Gain, Threshold, Time Constant 1–6, Output, Mix. Starts with Input Gain at 0 and Time Constant 1. |
 | **TIT MU** | Mu-style compressor with its own sidechain filter, attack and recovery steps. |
@@ -60,4 +60,4 @@ All trademarks belong to their owners; TIT COMP is not affiliated with or endors
 ---
 
 ## Resumen en español
-TIT COMP es un compresor gratuito (VST3 y AU) con doce modos: Clean, VCA, FET, FET B, TUBE (óptico de válvulas), FAIR (variable-mu), MU, DXX, DIGITAL, Upward, SL y AP. Cada modo copia el comportamiento dinámico de un tipo de compresor, ajustado con mediciones. Incluye sidechain con EQ de 10 bandas, oversampling hasta 8x con gráfico de rodilla editable, compresión upward, Auto Threshold, Autogain, A/B y deshacer/rehacer. La saturación medida va siempre activa en los modos analógicos (sin interruptor). El gráfico de rodilla no muestra texto. Licencia AGPLv3.
+TIT COMP es un compresor gratuito (VST3 y AU) con doce modos: Clean, VCA, FET, FET B, TUBE (óptico de válvulas), FAIR (variable-mu), MU, DXX, DIGITAL, Upward, SL y AP. Cada modo copia el comportamiento dinámico de un tipo de compresor, ajustado con mediciones. Incluye sidechain con EQ de 10 bandas, oversampling hasta 8x con gráfico de rodilla editable, compresión upward, Auto Threshold, Autogain, A/B y deshacer/rehacer. La saturación medida va siempre activa en los modos analógicos (sin interruptor). En FET y FET B el botón ALL reproduce además la distorsión de graves de ese ajuste, medida frente a una referencia FET clásica (cercana, no idéntica). El gráfico de rodilla no muestra texto. Licencia AGPLv3.
