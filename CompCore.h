@@ -224,7 +224,18 @@ inline void derive (Settings& s) noexcept
             // con Gain 0 no suena nada pero la reducción sigue; con Peak Reduction al mínimo no hay compresión. Gain medido: 40 -> +6.7 dB, 100 -> +34.7 dB
             static const double px[] = { 0.0, 25.0, 50.0, 75.0, 100.0 }, py[] = { 0.0, -9.3, -22.1, -37.3, -45.3 };   // umbral (dBFS de pico de un seno) con el mando Peak Reduction en 0/25/50/75/100 (medido con rampa de niveles, Compress)
             const double x = std::clamp (s.pr, 0.0, 100.0); int i = 1; while (x > px[i]) ++i;
-            s.thr = py[i - 1] + (x - px[i - 1]) / (px[i] - px[i - 1]) * (py[i] - py[i - 1]) + (s.optLimit ? 0.42 : 0.0);   // Limit (medido con la misma posicion de mandos): ratio efectivo ~1.9 veces el de Compress (4.9 -> 9.3), rodilla ~1.2 veces y umbral 0.4 dB mas alto; ataque y release iguales
+            s.thr = py[i - 1] + (x - px[i - 1]) / (px[i] - px[i - 1]) * (py[i] - py[i - 1]);
+            if (s.optLimit)
+            {   // Limit: curva propia por posicion del Peak Reduction (medida en 0/5/25/50/75/100, tonos de 1 kHz; con 75 y 100 casi limita en seco); ataque y release iguales a Compress.
+                // Por posicion: umbral, pendiente (1 - 1/ratio) y rodilla; entre puntos se interpola
+                static const double lx[] = { 0.0, 5.0, 25.0, 50.0, 75.0, 100.0 }, lt[] = { -0.52, -0.52, -9.97, -20.98, -35.80, -43.80 },
+                                    ls[] = { 0.904, 0.904, 0.787, 0.898, 0.990, 0.990 }, lw[] = { 8.62, 8.62, 8.60, 12.13, 17.34, 21.20 };
+                int j = 1; while (j < 5 && x > lx[j]) ++j;
+                const double f = (x - lx[j - 1]) / (lx[j] - lx[j - 1]);
+                s.thr = lt[j - 1] + f * (lt[j] - lt[j - 1]);
+                s.ratio = 1.0 / (1.0 - (ls[j - 1] + f * (ls[j] - ls[j - 1])));
+                s.knee = lw[j - 1] + f * (lw[j] - lw[j - 1]);
+            }
             const double g = std::clamp (s.gain, 0.0, 100.0);
             const double at10 = 0.467 * (10.0 - 25.6);
             s.makeupDb = g < 10.0 ? -120.0 + (g / 10.0) * (at10 + 120.0) : 0.467 * (g - 25.6);
