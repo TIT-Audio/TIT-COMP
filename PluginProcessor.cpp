@@ -82,7 +82,7 @@ void TitCompProcessor::prepareToPlay (double sampleRate, int)
     for (auto& d : delayBuf) d.assign ((size_t) maxDelay, 0.f);
     delayPos = 0;
     for (auto& b : bal) b.reset();
-    optLpL = { 0.0, 0.0 }; optLpH = { 0.0, 0.0 };
+    optLpL = { 0.0, 0.0 }; optLpH = { 0.0, 0.0 }; optX1 = { 0.0, 0.0 };
     for (auto& c : colorTimbre) c.reset();
     det = { 0.0, 0.0 }; slRip = { 0.0, 0.0 }; opRip = { 0.0, 0.0 }; opRip2 = { 0.0, 0.0 }; opRipS = { 0.0, 0.0 }; xLp = { 0.0, 0.0 }; allPk = { 0.0, 0.0 }; allLp = { 0.0, 0.0 };
     for (auto& pe : peakEst) pe.reset();
@@ -217,8 +217,8 @@ void TitCompProcessor::processCore (juce::dsp::AudioBlock<float>& m, juce::dsp::
     const double aDA = std::exp (-1.0 / (dt.atkMs * 0.001 * osFs));
     const double aDR = std::exp (-1.0 / (dt.relMs * 0.001 * osFs));
     const Coefs cc = makeCoefs (s, osFs);
-    const auto os_ = s.mode == VCA ? vcaSide() : s.mode == DXX ? dxxSide() : optoSide();
-    struct { double al, ah, gl, gh; } optA { std::exp (-2.0 * 3.14159265358979 * os_.lfHz / osFs), std::exp (-2.0 * 3.14159265358979 * os_.hfHz / osFs), std::pow (10.0, os_.lfDb / 20.0), std::pow (10.0, os_.hfDb / 20.0) };
+    const auto os_ = s.mode == VCA ? vcaSide (s) : s.mode == DXX ? dxxSide() : optoSide();
+    struct { double al, ah, gl, gh, ab; } optA { std::exp (-2.0 * 3.14159265358979 * os_.lfHz / osFs), std::exp (-2.0 * 3.14159265358979 * os_.hfHz / osFs), std::pow (10.0, os_.lfDb / 20.0), std::pow (10.0, os_.hfDb / 20.0), std::tan (3.14159265358979 * os_.hfHz / osFs) / (1.0 + std::tan (3.14159265358979 * os_.hfHz / osFs)) };
 
     const double opRipA = std::exp (-1.0 / ((s.mode == VCA ? 8.0e-3 : s.mode == AP ? 1.5e-3 : (s.mode == FET || s.mode == FETB) ? 0.42e-3 : 0.3e-3) * osFs));
     const double opRipS_A = std::exp (-1.0 / (0.2 * osFs));
@@ -250,7 +250,13 @@ void TitCompProcessor::processCore (juce::dsp::AudioBlock<float>& m, juce::dsp::
             if (s.mode == OPTO || s.mode == VCA || s.mode == DXX)
             {   // detector no plano (graves mas sensibles, agudos algo menos): xd = x + (gl-1)*pasa-bajos + (gh-1)*pasa-altos
                 optLpL[(size_t) ch] = optA.al * optLpL[(size_t) ch] + (1.0 - optA.al) * x;
-                optLpH[(size_t) ch] = optA.ah * optLpH[(size_t) ch] + (1.0 - optA.ah) * x;
+                if (s.mode == OPTO)
+                    optLpH[(size_t) ch] = optA.ah * optLpH[(size_t) ch] + (1.0 - optA.ah) * x;
+                else
+                {   // VCA / DXX: filtro de un polo bilineal (la respuesta no depende de la frecuencia de muestreo interna)
+                    optLpH[(size_t) ch] = optA.ab * (x + optX1[(size_t) ch]) + (1.0 - 2.0 * optA.ab) * optLpH[(size_t) ch];
+                    optX1[(size_t) ch] = x;
+                }
                 xd = x + (optA.gl - 1.0) * optLpL[(size_t) ch] + (optA.gh - 1.0) * (x - optLpH[(size_t) ch]);
             }
             const double p = s.mode == VARI ? peakEst[(size_t) ch].power (x) : xd * xd;
