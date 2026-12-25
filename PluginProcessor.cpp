@@ -83,7 +83,7 @@ void TitCompProcessor::prepareToPlay (double sampleRate, int)
     delayPos = 0;
     for (auto& b : bal) b.reset();
     for (auto& c : colorTimbre) c.reset();
-    det = { 0.0, 0.0 }; slRip = { 0.0, 0.0 }; opRip = { 0.0, 0.0 }; opRip2 = { 0.0, 0.0 }; opRipS = { 0.0, 0.0 }; xLp = { 0.0, 0.0 };
+    det = { 0.0, 0.0 }; slRip = { 0.0, 0.0 }; opRip = { 0.0, 0.0 }; opRip2 = { 0.0, 0.0 }; opRipS = { 0.0, 0.0 }; xLp = { 0.0, 0.0 }; allPk = { 0.0, 0.0 }; allLp = { 0.0, 0.0 };
     for (auto& pe : peakEst) pe.reset();
     scBuf.setSize (2, kChunk);
     for (auto& v : dryRing) v.assign (kRing, 0.f);
@@ -220,6 +220,10 @@ void TitCompProcessor::processCore (juce::dsp::AudioBlock<float>& m, juce::dsp::
     const double opRipS_A = std::exp (-1.0 / (0.2 * osFs));
     const double vcaRipK = 0.0428 / (std::max (s.releaseMs, 1.0) * 0.001 + 0.144);   // VCA: el 3er armonico del SSL G baja con el release (100 Hz, 0 dBFS: -28/-31/-43 dB con 0.1/0.3/1.2 s) y sube con la reduccion
     const double opRipK = s.mode == VCA ? 0.15 : s.mode == AP ? 0.02 : (s.mode == FET || s.mode == FETB) ? (fetHigh (s) ? fetColor (s).ripK : 0.033) : 0.031;
+    // modo ALL (FET / FET B): la reduccion sigue la forma de onda (detector de picos rapido menos su media lenta); da la distorsion de impares y pares del original al comprimir fuerte
+    const bool allDist = s.fetAll && s.mode == FET;   // FET B: pendiente de medir el Rev A
+    const double allRelA = std::exp (-1.0 / (allRelMs (s) * 1.0e-3 * osFs));
+    const double allLpA  = std::exp (-1.0 / (allLpMs (s) * 1.0e-3 * osFs));
     const double xLpA = std::exp (-1.0 / (1.0e-3 * osFs));
     const double xLpB = std::exp (-2.0 * 3.14159265358979 * 61.4 / osFs);
     const double slRipA = 1.0 - std::exp (-1.0 / (0.1e-3 * osFs));
@@ -255,7 +259,15 @@ void TitCompProcessor::processCore (juce::dsp::AudioBlock<float>& m, juce::dsp::
                 slRip[(size_t) ch] += slRipA * (gr - slRip[(size_t) ch]);
                 e += 0.04 * (slRip[(size_t) ch] - e);
             }
-            if (s.mode == OPTO || s.mode == VCA || s.mode == AP || s.mode == FET || s.mode == FETB)
+            if (allDist)
+            {
+                const double px = (double) sc.getSample (ch, i);
+                allPk[(size_t) ch] = std::max (std::abs (px) * (1.0 + allAsym (s) * (px > 0.0 ? 1.0 : -1.0)), allPk[(size_t) ch] * allRelA);
+                const double grp = gainReductionDb (20.0 * std::log10 (allPk[(size_t) ch] + 1.0e-9) + 3.01 + dt.offsetDb, s);
+                allLp[(size_t) ch] = allLpA * allLp[(size_t) ch] + (1.0 - allLpA) * grp;
+                e += allGain (s) * (grp - allLp[(size_t) ch]);
+            }
+            else if (s.mode == OPTO || s.mode == VCA || s.mode == AP || s.mode == FET || s.mode == FETB)
             {   // detector rapido que deja pasar parte de la reduccion instantanea (3er armonico al comprimir): OPTO 0.3 ms/6 % (-37 / -50 / -60 dB a 100 Hz / 1 kHz / 5 kHz), VCA 1 ms/15 % (-35 / -53 / -66 dB a nivel medio), AP 2 polos de 1.5 ms/2 % (-53 / -92 / -117 dB), FET/FET B 1 ms/3 % (-47 / -66 / -78 dB a 100 Hz / 1 kHz / 5 kHz)
                 const double px = (double) sc.getSample (ch, i);
                 // FET/FET B: detector rapido asimetrico (media onda): da los armonicos pares y los impares del original (100 Hz: -42/-47/-51/-54 dB para H2..H5 en FET B)

@@ -261,6 +261,11 @@ inline void derive (Settings& s) noexcept
 
 
 // FET / FET B con el boton 20 y con ALL: color medido aparte (tonos de 1 kHz de -50 a -2 dBFS; ajuste de los armonicos 2 a 5 a unos 6 dB rms)
+// modo ALL: camino de distorsion por modulacion de ganancia (ajustado a las armonicas medidas del 1176 FET en ALL; FET B pendiente de medir)
+inline double allRelMs (const Settings&) noexcept { return 8.162; }
+inline double allLpMs  (const Settings&) noexcept { return 119.2; }
+inline double allAsym  (const Settings&) noexcept { return 0.04488; }
+inline double allGain  (const Settings&) noexcept { return 1.0503; }
 struct FetColor { double c1, c2, c3, ripK, asym; };
 inline bool fetHigh (const Settings& s) noexcept { return (s.mode == FET || s.mode == FETB) && (s.fetAll || s.ratio > 15.0); }
 inline FetColor fetColor (const Settings& s) noexcept
