@@ -398,7 +398,7 @@ void TitCompEditor::applyModePreset (int mode)
     if (mode == Clean || mode == DIG) { setParamGesture ("thr", -18.f); if (mode == DIG) { setParamGesture ("dknee", 6.f); setParamGesture ("ratio", 4.f); setParamGesture ("attack", 10.f); setParamGesture ("release", 120.f); } return; }
     if (mode == VCA)  setParamGesture ("thr", 15.f);
     if (mode == FET || mode == FETB) { setParamGesture ("fin", 2.6f); setParamGesture ("fout", 32.2f); }
-    if (mode == OPTO) { setParamGesture ("pr", 40.f); setParamGesture ("gain", 26.f); setParamGesture ("optlimit", 0.f); }
+    if (mode == OPTO) { setParamGesture ("pr", 32.5f); setParamGesture ("gain", 30.8f); setParamGesture ("optlimit", 0.f); }
     if (mode == MU) { setParamGesture ("mutrim", 0.f); setParamGesture ("muthr", 10.f); setParamGesture ("muatt", 3.f); setParamGesture ("murec", 3.f);
                       setParamGesture ("mumk", 0.f); setParamGesture ("mufilt", 0.f); setParamGesture ("mix", 100.f); setParamGesture ("link", 100.f); }
     if (mode == DXX) { setParamGesture ("thr", -8.7f); setParamGesture ("dxcomp", 4.f); setParamGesture ("mix", 100.f); }
