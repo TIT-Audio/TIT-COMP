@@ -140,7 +140,34 @@ inline double slRestGain (double thr, double ratio) noexcept
     const double w = (u - dx[k - 1]) / (dx[k] - dx[k - 1]);
     double col[5];
     for (int n = 0; n < 5; ++n) col[n] = (1.0 - w) * dd[k - 1][n] + w * dd[k][n];
-    return lerp (g2) + logTable (std::clamp (ratio, 1.5, 100.0), rx, col, 5);
+    return 3.01 + lerp (g2) + logTable (std::clamp (ratio, 1.5, 100.0), rx, col, 5);   // +3.01: medido en Cubase con la rejilla umbral x ratio (el original da 0.00 dB en reposo con el umbral en +10)
+}
+
+// SL TIT: diferencia (dB de ganancia) entre el original y el modelo con ratio 1.5 y 3, medida en Cubase con la rejilla umbral (-20/-10/0/+10) x nivel (-39..0 dBFS, de 3 en 3);
+// se resta de la reduccion. Pesos: 1 en ratio 1.5 (0 en 2) y 1 en ratio 3 (0 en 2 y en 4)
+inline double slShapeCorr (double thr, double ratio, double x) noexcept
+{
+    static const double c15[4][14] = {
+        { -0.88, -0.73, -0.53, -0.25, 0.03, 0.34, 0.61, 0.95, 1.30, 1.62, 1.96, 2.25, 2.52, 2.80 },
+        { -0.20, -0.20, -0.20, -0.11, 0.04, 0.23, 0.52, 0.81, 1.12, 1.38, 1.73, 2.09, 2.41, 2.75 },
+        { -0.08, -0.08, -0.08, -0.08, -0.08, -0.08, 0.02, 0.16, 0.35, 0.63, 0.93, 1.24, 1.50, 1.85 },
+        { 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.08, 0.22, 0.41, 0.68, 0.98 } };
+    static const double c3[4][14] = {
+        { 0.39, 0.27, 0.16, 0.06, -0.17, -0.25, -0.32, -0.42, -0.64, -0.69, -0.73, -0.94, -1.06, -1.12 },
+        { 0.19, 0.19, 0.15, 0.21, 0.11, -0.04, -0.08, -0.32, -0.36, -0.46, -0.54, -0.78, -0.80, -0.87 },
+        { 0.09, 0.09, 0.09, 0.09, 0.09, 0.07, 0.15, 0.08, -0.05, -0.10, -0.32, -0.35, -0.45, -0.53 },
+        { 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, -0.05, 0.01, -0.09, -0.24, -0.29, -0.53 } };
+    const double u = std::clamp (thr, -20.0, 10.0);
+    int k = 1; while (k < 3 && u > -20.0 + 10.0 * k) ++k;
+    const double w = (u - (-20.0 + 10.0 * (k - 1))) / 10.0;
+    const double xl = std::clamp ((x + 39.0) / 3.0, 0.0, 13.0);
+    const int i = std::min ((int) xl, 12); const double f = xl - i;
+    auto at = [&] (const double (*t)[14]) noexcept { return (1.0 - w) * ((1.0 - f) * t[k - 1][i] + f * t[k - 1][i + 1]) + w * ((1.0 - f) * t[k][i] + f * t[k][i + 1]); };
+    const double r = std::clamp (ratio, 1.5, 100.0);
+    double out = 0.0;
+    if (r < 2.0) out += at (c15) * std::clamp (std::log (2.0 / r) / std::log (2.0 / 1.5), 0.0, 1.0);
+    if (r > 2.0 && r < 4.0) out += at (c3) * (r <= 3.0 ? std::log (r / 2.0) / std::log (1.5) : std::log (4.0 / r) / std::log (4.0 / 3.0));
+    return out;
 }
 
 // AP TIT: ganancia en reposo del original segun umbral y ratio (medida con tonos de -60 dBFS, Thrust med, Type new):
@@ -510,6 +537,7 @@ inline double gainReductionDb (double x, const Settings& s) noexcept
             const double g4o = tab (g4);
             gr += extra * (g4o > 0.05 ? std::clamp (gr / g4o, 0.0, 1.5) : 1.0);
         }
+        gr -= slShapeCorr (s.slThr, s.slRatio, x);
         return std::clamp (gr, 0.0, std::max (0.0, s.range));
     }
     double R = std::max (1.0, s.ratio);
