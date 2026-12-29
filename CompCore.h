@@ -278,7 +278,7 @@ inline void derive (Settings& s) noexcept
 struct FetDist { double relMs, lpMs, asym, gain, g0; bool levelBased; double lvT, lvW; };   // lvT/lvW: puerta suave por nivel (dB): por debajo de lvT casi no hay distorsion (los 1176 estan limpios a -30 dBFS)
 inline FetDist fetDistFor (const Settings& s) noexcept
 {
-    if (s.fetAll) return s.mode == FETB ? FetDist { 11.876, 112.70, 0.05013, 0.9501, 0.0, false, -999.0, 1.0 } : FetDist { 8.162, 119.2, 0.04488, 1.0503, 0.0, false, -999.0, 1.0 };
+    if (s.fetAll) return s.mode == FETB ? FetDist { 11.876, 112.70, 0.05013, 0.9501, 0.0, false, -28.7, 2.3 } : FetDist { 8.162, 119.2, 0.04488, 1.0766, 0.0, false, -23.4, 4.0 };   // puerta por nivel tambien en ALL: los 1176 distorsionan menos con poca entrada (FET: -11 dB a -30 dBFS, -3.5 a -24; Rev A: -3.5 a -30)
     return s.mode == FETB ? FetDist { 36.125, 5.6396, 0.07331, 0.7962, 1.7063, true, -21.769, 3.8417 } : FetDist { 46.139, 6.3358, 0.06991, 1.0997, 8.3416, true, -26.108, 2.9563 };
 }
 struct FetColor { double c1, c2, c3, ripK, asym; };
