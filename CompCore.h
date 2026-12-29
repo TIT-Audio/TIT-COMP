@@ -170,6 +170,20 @@ inline double apRatioThrCorr (double ratio) noexcept
     static const double rx[] = { 1.5, 2.0, 3.0, 4.0, 6.0, 10.0, 100.0 }, cy[] = { 2.8, 0.0, 1.1, 0.0, 0.4, 0.0, 0.0 };
     return logTable (std::clamp (ratio, 1.5, 100.0), rx, cy, 7);
 }
+// AP TIT, Type new: el mando de umbral del original no es lineal (el inicio de la reduccion se mueve ~12.5 / 10 / 7 dB entre +10 / 0 / -10 / -20);
+// correccion medida (Thrust normal, rodilla dura, 7 ratios x 4 umbrales) sobre la recta "mando - 23.7"; +dB = empieza a reducir mas tarde
+inline double apDialThrCorr (double thr, double ratio) noexcept
+{
+    static const double tx[] = { -20.0, -10.0, 0.0, 10.0 }, rx[] = { 1.5, 2.0, 3.0, 4.0, 6.0, 10.0, 100.0 };
+    static const double cy[4][7] = { { 1.3, 2.7, 0.9, 1.7, 1.1, 1.4, 1.3 }, { -1.9, -0.3, -2.3, -1.4, -2.0, -1.7, -1.9 },
+                                     { -1.6, -0.2, -1.9, -1.1, -1.7, -1.4, -1.6 }, { 0.9, 2.3, 0.6, 1.5, 0.9, 1.2, 1.1 } };
+    const double u = std::clamp (thr, -20.0, 10.0);
+    int k = 1; while (k < 3 && u > tx[k]) ++k;
+    const double w = (u - tx[k - 1]) / (tx[k] - tx[k - 1]);
+    double col[7];
+    for (int n = 0; n < 7; ++n) col[n] = (1.0 - w) * cy[k - 1][n] + w * cy[k][n];
+    return logTable (std::clamp (ratio, 1.5, 100.0), rx, col, 7);
+}
 // AP TIT, Type old: pendiente y desplazamiento de umbral medidos (rodilla dura, ratio 2 / 4 / 10), en funcion de u = 1 - 1/ratio
 inline double apOldSlope (double ratio) noexcept { return 0.1397 + 0.3525 * (1.0 - 1.0 / std::max (1.0, ratio)); }
 inline double apOldThrShift (double ratio) noexcept
@@ -263,7 +277,7 @@ inline void derive (Settings& s) noexcept
         case DXX:   // compresor VCA de referencia medido: Threshold en dBFS directo (knob .01..3 V: -58.3..-8.7 dBFS, 1 = -18.26); Output Gain -20..+20
             s.makeupDb = std::clamp (s.outParam, -20.0, 20.0) + 0.33; break;   // medido con el original: ganancia unidad +0.33 dB
         case AP:    // compresor de bus API medido: umbral efectivo = mando - 23.7 dB; Thrust filtra el detector (normal plano; med y loud realzan agudos y cortan graves), Type old 3.8 dB; Output -24..+24
-            s.thr = s.apThr - 23.7 + (s.apOld ? (s.apThrust == 2 ? -2.32 : (s.apThrust == 1 ? 0.24 : 0.38)) : (s.apThrust == 2 ? 0.87 : (s.apThrust == 1 ? 0.24 : 1.13))) - (s.apOld ? apOldThrShift (s.apRatio) - apOldRatioThrCorr (s.apRatio) : -apRatioThrCorr (s.apRatio));   // el filtro del detector (Thrust) aporta su ganancia a 1 kHz (0 / 0.23 / 5.0 dB)
+            s.thr = s.apThr - 23.7 + (s.apOld ? (s.apThrust == 2 ? -2.32 : (s.apThrust == 1 ? 0.24 : 0.38)) : (s.apThrust == 2 ? 0.87 : (s.apThrust == 1 ? 0.24 : 1.13))) - (s.apOld ? apOldThrShift (s.apRatio) - apOldRatioThrCorr (s.apRatio) : -apRatioThrCorr (s.apRatio) - apDialThrCorr (s.apThr, s.apRatio));   // el filtro del detector (Thrust) aporta su ganancia a 1 kHz (0 / 0.23 / 5.0 dB)
             s.makeupDb = std::clamp (s.outParam, -24.0, 24.0); break;   // Output = make-up manual del original (ganancia unidad en reposo con Output 0); apRestGain es la ganancia del auto make-up del original y ya no se aplica
         case SL:    // compresor del canal SSL medido: el inicio de la reduccion es -33 dBFS con el mando en -10 y sube 0.92 dB por dB de mando; Make Up 0..24 dB
             s.thr = 0.92 * (s.slThr + 10.0) - 33.0 + slThrCorr (s.slThr, s.slRatio); s.makeupDb = std::clamp (s.outParam, 0.0, 24.0) + slRestGain (s.slThr, s.slRatio); break;
