@@ -76,7 +76,7 @@ inline void constrain (Settings& s) noexcept
         case VCA:
             s.attackMs = snapLog (s.attackMs, vcaA, 6); s.releaseMs = snapLog (s.releaseMs, vcaR, 4);
             s.ratio = snapLog (s.ratio, vcaRat, 3);
-            s.knee = s.ratio < 3.0 ? 31.7 : (s.ratio < 7.0 ? 10.6 + 1.8 * std::clamp (std::log (std::max (s.attackMs, 10.0) / 10.0) / std::log (3.0), 0.0, 1.0) : 1.57);   // medido en el SSL G de Waves (7 curvas, error 0.25 dB): la rodilla depende del boton de ratio (2:1 muy ancha, 10:1 dura)
+            { const double u = std::clamp (std::log (std::max (s.attackMs, 10.0) / 10.0) / std::log (3.0), 0.0, 1.0); s.knee = s.ratio < 3.0 ? 23.75 + 1.2 * u : (s.ratio < 7.0 ? 10.6 + 1.8 * u : 1.57); }   // medido en el SSL G de Waves (7 curvas, error 0.25 dB): la rodilla depende del boton de ratio (2:1 muy ancha, 10:1 dura)
             s.holdMs = 0.0; break;
         case FET:
         case FETB:
@@ -483,8 +483,8 @@ inline double gainReductionDb (double x, const Settings& s) noexcept
         return std::clamp (gr, 0.0, std::max (0.0, s.range));
     }
     double R = std::max (1.0, s.ratio);
-    const double vcaU = (s.mode == VCA && s.ratio >= 3.0 && s.ratio < 7.0) ? std::clamp (std::log (std::max (s.attackMs, 10.0) / 10.0) / std::log (3.0), 0.0, 1.0) : 0.0;   // boton 4 con ataque lento: la pendiente del original baja (medido con ataque 30 ms: ~2.56:1)
-    if (s.mode == VCA) R = s.ratio < 3.0 ? 2.54 : (s.ratio < 7.0 ? 3.06 + vcaU * (2.56 - 3.06) : 6.91);   // medido en el SSL G de Waves: pendiente efectiva de los botones 2/4/10
+    const double vcaU = (s.mode == VCA && s.ratio < 7.0) ? std::clamp (std::log (std::max (s.attackMs, 10.0) / 10.0) / std::log (3.0), 0.0, 1.0) : 0.0;   // boton 4 con ataque lento: la pendiente del original baja (medido con ataque 30 ms: ~2.56:1)
+    if (s.mode == VCA) R = s.ratio < 3.0 ? 2.0 - 0.231 * vcaU : (s.ratio < 7.0 ? 3.06 + vcaU * (2.56 - 3.06) : 6.91);   // medido en el SSL G de Waves: pendiente efectiva de los botones 2/4/10
     if (s.mode == FETB)
     {   // medido en el Rev A con rampa de 1 kHz: la pendiente efectiva de los botones 4/8/12/20 es ~5.7/10/15.4/31:1
         static const double bx[] = { 4.0, 8.0, 12.0, 20.0 }, by[] = { 5.7, 10.05, 15.4, 31.0 };
@@ -494,7 +494,7 @@ inline double gainReductionDb (double x, const Settings& s) noexcept
     else if (s.mode == FET) R = std::pow (R, 1.1);    // FET (LN) medido: la pendiente efectiva de los botones 4/8/12/20 sube a ~5/10/15/27:1   // medido en el VCA bus: ratio 2/4/10 se comporta como ~1.8/3.3/7
     double thr = s.thr;
     if (s.mode == VCA)
-        thr = (s.ratio < 3.0 ? -25.45 : (s.ratio < 7.0 ? -24.0 + vcaU * (-26.6 + 24.0) : -21.4)) + 1.489 * std::clamp (s.thr, -15.0, 15.0);   // medido: umbral efectivo = base del boton de ratio + 1.489 dB por unidad del mando (-15..+15)
+        thr = (s.ratio < 3.0 ? -27.78 - 3.5 * vcaU : (s.ratio < 7.0 ? -24.0 + vcaU * (-26.6 + 24.0) : -21.4)) + 1.489 * std::clamp (s.thr, -15.0, 15.0);   // medido: umbral efectivo = base del boton de ratio + 1.489 dB por unidad del mando (-15..+15)
     if (s.mode == VCA)
     {   // medido en el SSL G: la reduccion estable crece al acortar el ataque (mando 0.3/1/3/10/30 ms: +1.5/+1.3/+0.9/0/-2.0 dB respecto a 10 ms)
         static const double ax[] = { 0.1, 0.3, 1.0, 3.0, 10.0, 30.0 }, ay[] = { 1.6, 1.53, 1.34, 0.89, 0.0, -2.03 };
@@ -523,6 +523,7 @@ inline OptoSide optoSide() noexcept { return { 6.691, 203.4, -3.443, 16315.0 }; 
 inline OptoSide vcaSide (const Settings& s) noexcept
 {
     const double u = std::clamp (std::log (std::max (s.attackMs, 10.0) / 10.0) / std::log (3.0), 0.0, 1.0);
+    if (s.ratio < 3.0) return { -1.67, 200.0, 2.62, 4873.0 };   // boton 2: algo menos de graves y mas de agudos (medido con ataque 10 y 30 ms)
     return { 0.0, 200.0, s.ratio < 7.0 ? 1.96 + 0.8 * u : 1.10, 4873.0 };   // filtro bilineal (ver PluginProcessor)
 }
 // DXX TIT: el detector del compresor de referencia comprime menos los agudos (medido: -0.3 / -0.8 / -1.4 / -1.7 dB de nivel de deteccion a 5 / 10 / 15 / 18 kHz respecto a 1 kHz)
