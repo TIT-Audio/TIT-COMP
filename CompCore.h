@@ -279,6 +279,8 @@ struct FetDist { double relMs, lpMs, asym, gain, g0; bool levelBased; double lvT
 inline FetDist fetDistFor (const Settings& s) noexcept
 {
     if (s.fetAll) return s.mode == FETB ? FetDist { 11.876, 112.70, 0.05013, 0.9501, 0.0, false, -28.7, 2.3 } : FetDist { 8.162, 119.2, 0.04488, 1.0766, 0.0, false, -23.4, 4.0 };   // puerta por nivel tambien en ALL: los 1176 distorsionan menos con poca entrada (FET: -11 dB a -30 dBFS, -3.5 a -24; Rev A: -3.5 a -30)
+    if (s.mode == FET && s.ratio > 15.0)   // FET con el 20: ajustado a la rejilla de armonicos 2 a 5 del 1176 (50 Hz - 5 kHz, -30..-3 dBFS): error medio 0.8 dB rms, antes 12 dB
+        return FetDist { 51.75054, 15.98605, 3.03409, 1.12421, 8.4209, true, -26.108, 4.26103 };
     return s.mode == FETB ? FetDist { 36.125, 5.6396, 0.07331, 0.7962, 1.7063, true, -21.769, 3.8417 } : FetDist { 46.139, 6.3358, 0.06991, 1.0997, 8.3416, true, -26.108, 2.9563 };
 }
 struct FetColor { double c1, c2, c3, ripK, asym; };
@@ -286,7 +288,7 @@ inline bool fetHigh (const Settings& s) noexcept { return (s.mode == FET || s.mo
 inline FetColor fetColor (const Settings& s) noexcept
 {
     if (s.mode == FETB) return s.fetAll ? FetColor { 0.01147, 0.00205, 0.00032, 0.0372, 1.0 } : FetColor { 0.00336, 0.00336, 0.00556, 0.0206, 0.933 };
-    return s.fetAll ? FetColor { 0.01187, 0.02243, 0.0262, 0.0628, 1.0 } : FetColor { 0.0105, 0.00751, 0.01953, 0.0177, 1.0 };
+    return s.fetAll ? FetColor { 0.01187, 0.02243, 0.0262, 0.0628, 1.0 } : (s.ratio > 15.0 ? FetColor { 0.0, 0.00815, 0.02248, 0.0177, 1.0 } : FetColor { 0.0105, 0.00751, 0.01953, 0.0177, 1.0 });
 }
 
 // ---- Color: saturación / timbre de cada compresor (medido con tonos de 100 Hz, 1 kHz y 5 kHz a -30..0 dBFS; apagado por defecto) ----
@@ -297,7 +299,7 @@ inline double colorPre (const Settings& s, double x) noexcept
     switch (s.mode)
     {
         case VARI: return x + 0.009 * s.colA * x * x - 0.113 * s.colA * s.colA * x * x * x;   // polinomio estático de la célula de ganancia (independiente de la frecuencia); medido con Input Gain 0 y ~10: a 0 dBFS con Input Gain 0 el 2º armónico da -47 dB y el 3º -30 dB
-        case FET:  if (s.fetAll) return x + fetColor (s).c1 * x * x;
+        case FET:  if (s.fetAll || s.ratio > 15.0) return x + fetColor (s).c1 * x * x;   // con el 20 el 2o armonico estatico es 0: sale de la modulacion y de la salida
                    return x + std::clamp (0.0027 + 0.000565 * (40.0 - s.fin), 0.0027, 0.02) * x * x;   // 2o armonico del FET segun el Input (medido: 0.0027 / 0.014 / 0.02 con Input ~40 / ~20 / ~3); antes 0.012 fijo
         //                                                 // 2º armónico referido a la entrada (-43.5 dB a 0 dBFS comprimiendo, medido con el 1176 FET)
         case FETB: if (fetHigh (s)) return x + fetColor (s).c1 * x * x;
