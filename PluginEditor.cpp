@@ -104,6 +104,7 @@ TitCompEditor::TitLaf::TitLaf()
 TitCompEditor::TitCompEditor (TitCompProcessor& p) : AudioProcessorEditor (&p), proc (p)
 {
     setLookAndFeel (&laf);
+    setWantsKeyboardFocus (true);
     background = juce::ImageCache::getFromMemory (BinaryData::background_jpg, BinaryData::background_jpgSize);
 
     osBox.addItemList (juce::StringArray { "OS: Off", "OS: 2x", "OS: 4x", "OS: 8x" }, 1);
@@ -824,8 +825,15 @@ void TitCompEditor::toggleAB()
 }
 
 // ---------- ratón ----------
+bool TitCompEditor::keyPressed (const juce::KeyPress& k)
+{   // Supr / Retroceso borra la banda del EQ seleccionada
+    if (k == juce::KeyPress::deleteKey || k == juce::KeyPress::backspaceKey) { deleteBand (selected); return true; }
+    return false;
+}
+
 void TitCompEditor::mouseDown (const juce::MouseEvent& e)
 {
+    grabKeyboardFocus();
     dragBand = -1;
     kneeHandle = -1;
     if (kneeArea().contains (e.position))
