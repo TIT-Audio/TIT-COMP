@@ -116,11 +116,13 @@ TitCompEditor::TitCompEditor (TitCompProcessor& p) : AudioProcessorEditor (&p), 
     msBox.onChange = [this] { setPage (msBox.getSelectedId() - 1); };
     addAndMakeVisible (msBox);
     eqMixKnob.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+    eqMixKnob.setMouseDragSensitivity (600);
     eqMixKnob.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
     eqMixKnob.setPopupDisplayEnabled (true, true, this);
     eqMixKnob.setTooltip (tr ("Mix general: 0% = senal sin pasar por TIT COMP, 100% = solo la senal procesada", "Overall mix: 0% = signal bypassing TIT COMP, 100% = processed signal only"));
     addAndMakeVisible (eqMixKnob);
     eqInKnob.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+    eqInKnob.setMouseDragSensitivity (600);
     eqInKnob.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
     eqInKnob.setPopupDisplayEnabled (true, true, this);
     eqInKnob.setDoubleClickReturnValue (true, 0.0);
@@ -197,6 +199,7 @@ TitCompEditor::TitCompEditor (TitCompProcessor& p) : AudioProcessorEditor (&p), 
     {
         auto& k = knobs[(size_t) i];
         k.s.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+        k.s.setMouseDragSensitivity (600);   // arrastre mas fino y gradual (por defecto 250 px para el recorrido completo): la ruleta se mueve sin saltos
         k.s.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 84, 16);
         addAndMakeVisible (k.s);
         k.l.setText (kKnobNames[i], juce::dontSendNotification);
@@ -481,7 +484,7 @@ void TitCompEditor::configureSlots (int mode)
             case 3: k.s.textFromValueFunction = [] (double ms)
                     { int best = 0; for (int j = 1; j < 6; ++j) if (std::abs (std::log (ms / tc[j])) < std::abs (std::log (ms / tc[best]))) best = j; return juce::String (best + 1); }; break;
             case 4: k.s.textFromValueFunction = [] (double db) { return juce::String (juce::jlimit (0.0, 100.0, (db + 24.0) / 48.0 * 100.0), 0); }; break;
-            case 5: k.s.textFromValueFunction = [] (double ms) { return juce::String (ms / 1000.0, 1) + " s"; }; break;
+            case 5: k.s.textFromValueFunction = [] (double ms) { return juce::String (ms / 1000.0, ms < 100.0 ? 2 : 1) + " s"; }; break;   // por debajo de 0.1 s se ven dos decimales (AP TIT llega a 0.05 s)
             case 7: k.s.textFromValueFunction = [] (double a)
                     {   // Attack del MU (5 posiciones medidas)
                         static const char* txt[] = { "1 fast", "2", "3", "4", "5 slow" };
@@ -934,6 +937,24 @@ void TitCompEditor::mouseWheelMove (const juce::MouseEvent& e, const juce::Mouse
         const char* id = st.mode == DIG ? "dknee" : "knee";
         const double cur = (double) proc.apvts.getRawParameterValue (id)->load();
         setParamGesture (id, (float) juce::jlimit (0.0, st.mode == DIG ? 31.0 : 30.0, cur + (double) w.deltaY * 8.0));
+        return;
+    }
+    if (displayArea().contains (e.position))
+    {   // la rueda sobre el EQ cambia el slope de la banda bajo el cursor (o de la seleccionada): Low/High Cut de 6 en 6 dB/oct, shelf de 12 en 12
+        int b = findNode (e.position);
+        if (b < 0) b = selected;
+        if (b < 0 || ! isBandOn (b)) return;
+        const int type = juce::roundToInt (proc.apvts.getRawParameterValue (pid (b, "type"))->load());
+        const bool cut = (type == titq::LowCut || type == titq::HighCut), shelf = (type == titq::LowShelf || type == titq::HighShelf);
+        if (! cut && ! shelf) return;
+        slopeWheelAcc += w.deltaY * (w.isReversed ? -1.f : 1.f);
+        const int steps = (int) (slopeWheelAcc / 0.1f);
+        if (steps == 0) return;
+        slopeWheelAcc -= (float) steps * 0.1f;
+        const double step = cut ? 6.0 : 12.0, lo = step, hi = cut ? 96.0 : 96.0;
+        const double cur = (double) proc.apvts.getRawParameterValue (pid (b, "slope"))->load();
+        const double nv = juce::jlimit (lo, hi, std::round (cur / step) * step + (double) juce::jlimit (-2, 2, steps) * step);
+        setParamGesture (pid (b, "slope"), (float) nv);
         return;
     }
     juce::AudioProcessorEditor::mouseWheelMove (e, w);

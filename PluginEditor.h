@@ -124,6 +124,7 @@ private:
     std::unique_ptr<ButtonAtt> listenAtt, onAtt, autoAtt, autoGainAtt, autoThrAtt, fastAtt, allAtt, optLimAtt, oldAtt;
 
     int selected = 0;
+    float slopeWheelAcc = 0.f;   // acumulador de la rueda del raton sobre el EQ (cambia el slope de la banda)
     int page = 0;   // pagina del EQ del sidechain: 0 ST (L+R), 1 L, 2 R, 3 M, 4 S
     juce::String pid (int band, const char* name) const { return titc::pidp (page, band, name); }
     void setPage (int p);
