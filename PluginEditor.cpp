@@ -469,6 +469,8 @@ void TitCompEditor::configureSlots (int mode)
         {   // recorrido de la ruleta = rango real del original en cada modo
             const juce::String id (sp.id);
             k.s.lo = k.s.hi = -1.0;
+            k.s.detent = (mode == VCA && id == "ratio") ? 1 : (mode == AP && id == "apratio") ? 2 : 0;
+            k.s.setMouseDragSensitivity (k.s.detent != 0 ? 250 : 600);   // los mandos con pasos fijos se mueven mas rapido
             if (mode == VCA)       { if (id == "attack") { k.s.lo = 0.1;  k.s.hi = 30.0; }  if (id == "release") { k.s.lo = 100.0; k.s.hi = 1200.0; }  if (id == "ratio") { k.s.lo = 2.0; k.s.hi = 10.0; }  if (id == "thr") { k.s.lo = -15.0; k.s.hi = 15.0; } }
             else if (mode == FET || mode == FETB) { if (id == "attack") { k.s.lo = 0.02; k.s.hi = 0.8; }  if (id == "release") { k.s.lo = 50.0; k.s.hi = 1100.0; }  if (id == "ratio") { k.s.lo = 4.0; k.s.hi = 20.0; } }
             else if (mode == DXX) { if (id == "thr") { k.s.lo = -58.3; k.s.hi = -8.7; }  if (id == "out") { k.s.lo = -20.0; k.s.hi = 20.0; } }

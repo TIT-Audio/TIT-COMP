@@ -37,18 +37,28 @@ private:
     struct LimitedSlider : juce::Slider
     {
         double lo = -1.0, hi = -1.0;    // hi <= lo: sin acotar
+        int detent = 0;                 // 1: VCA TIT Ratio con imanes en 2, 4 y 10; 2: AP TIT Ratio, solo las 7 posiciones del original (1.5, 2, 3, 4, 6, 10, inf) repartidas por igual
         bool limited() const noexcept { return hi > lo; }
         double valueToProportionOfLength (double v) override
         {
+            if (detent == 2)
+            {
+                static const double ap[] = { 1.5, 2.0, 3.0, 4.0, 6.0, 10.0, 100.0 };
+                int b = 0; for (int i = 1; i < 7; ++i) if (std::abs (v - ap[i]) < std::abs (v - ap[b])) b = i;
+                return b / 6.0;
+            }
             if (! limited()) return juce::Slider::valueToProportionOfLength (v);
             const double pl = juce::Slider::valueToProportionOfLength (lo), ph = juce::Slider::valueToProportionOfLength (hi);
             return juce::jlimit (0.0, 1.0, (juce::Slider::valueToProportionOfLength (juce::jlimit (lo, hi, v)) - pl) / (ph - pl));
         }
         double proportionOfLengthToValue (double p) override
         {
+            if (detent == 2) { static const double ap[] = { 1.5, 2.0, 3.0, 4.0, 6.0, 10.0, 100.0 }; return ap[juce::jlimit (0, 6, juce::roundToInt (p * 6.0))]; }
             if (! limited()) return juce::Slider::proportionOfLengthToValue (p);
             const double pl = juce::Slider::valueToProportionOfLength (lo), ph = juce::Slider::valueToProportionOfLength (hi);
-            return juce::jlimit (lo, hi, juce::Slider::proportionOfLengthToValue (pl + juce::jlimit (0.0, 1.0, p) * (ph - pl)));
+            const double v = juce::jlimit (lo, hi, juce::Slider::proportionOfLengthToValue (pl + juce::jlimit (0.0, 1.0, p) * (ph - pl)));
+            if (detent == 1) { if (std::abs (v - 2.0) < 0.5) return 2.0; if (std::abs (v - 4.0) < 0.8) return 4.0; if (std::abs (v - 10.0) < 1.2) return 10.0; }
+            return v;
         }
     };
 
