@@ -286,7 +286,9 @@ void TitCompProcessor::processCore (juce::dsp::AudioBlock<float>& m, juce::dsp::
                 allLp[(size_t) ch] = allLpA * allLp[(size_t) ch] + (1.0 - allLpA) * grp;
                 const double fac = fd.g0 > 0.0 ? 1.0 - std::exp (-std::max (e, 0.0) / fd.g0) : 1.0;
                 const double gate = fd.lvT < -900.0 ? 1.0 : 1.0 / (1.0 + std::exp (-(levp - fd.lvT) / fd.lvW));
-                e += fd.gain * fac * gate * (grp - allLp[(size_t) ch]);
+                double dv = grp - allLp[(size_t) ch];
+                if (! fd.levelBased) { const double cl = s.mode == FETB ? 3.0 : 2.0; dv = std::clamp (dv, -cl, cl); }   // ALL: solo el rizado del pico (FET <2 dB, FET B <3 dB; con tonos no cambia los armonicos); con una subida de nivel (voz) la diferencia con la media de ~120 ms sumaba hasta 8 dB de reduccion durante 100-200 ms y el sonido se hundia
+                e += fd.gain * fac * gate * dv;
             }
             else if (s.mode == OPTO || s.mode == VCA || s.mode == AP || s.mode == FET || s.mode == FETB)
             {   // detector rapido que deja pasar parte de la reduccion instantanea (3er armonico al comprimir): OPTO 0.3 ms/6 % (-37 / -50 / -60 dB a 100 Hz / 1 kHz / 5 kHz), VCA 1 ms/15 % (-35 / -53 / -66 dB a nivel medio), AP 2 polos de 1.5 ms/2 % (-53 / -92 / -117 dB), FET/FET B 1 ms/3 % (-47 / -66 / -78 dB a 100 Hz / 1 kHz / 5 kHz)
