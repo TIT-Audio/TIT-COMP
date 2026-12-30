@@ -76,7 +76,7 @@ inline void constrain (Settings& s) noexcept
         case VCA:
             s.attackMs = snapLog (s.attackMs, vcaA, 6); s.releaseMs = snapLog (s.releaseMs, vcaR, 4);
             s.ratio = snapLog (s.ratio, vcaRat, 3);
-            { const double u = std::clamp (std::log (std::max (s.attackMs, 10.0) / 10.0) / std::log (3.0), 0.0, 1.0); s.knee = s.ratio < 3.0 ? 23.75 + 1.2 * u : (s.ratio < 7.0 ? 10.6 + 1.8 * u : 1.57); }   // medido en el SSL G de Waves (7 curvas, error 0.25 dB): la rodilla depende del boton de ratio (2:1 muy ancha, 10:1 dura)
+            { const double u = std::clamp (std::log (std::max (s.attackMs, 10.0) / 10.0) / std::log (3.0), 0.0, 1.0); s.knee = s.ratio < 3.0 ? 23.75 + 1.2 * u : (s.ratio < 7.0 ? 10.6 + 1.8 * u : 1.57); }   // medido en el original de referencia (7 curvas, error 0.25 dB): la rodilla depende del boton de ratio (2:1 muy ancha, 10:1 dura)
             s.holdMs = 0.0; break;
         case FET:
         case FETB:
@@ -344,8 +344,8 @@ inline void derive (Settings& s) noexcept
 struct FetDist { double relMs, lpMs, asym, gain, g0; bool levelBased; double lvT, lvW; };   // lvT/lvW: puerta suave por nivel (dB): por debajo de lvT casi no hay distorsion (los 1176 estan limpios a -30 dBFS)
 inline FetDist fetDistFor (const Settings& s) noexcept
 {
-    if (s.fetAll) return s.mode == FETB ? FetDist { 11.876, 112.70, 0.05013, 0.9501, 0.0, false, -28.7, 2.3 } : FetDist { 8.162, 119.2, 0.04488, 1.0766, 0.0, false, -23.4, 4.0 };   // puerta por nivel tambien en ALL: los 1176 distorsionan menos con poca entrada (FET: -11 dB a -30 dBFS, -3.5 a -24; Rev A: -3.5 a -30)
-    if (s.mode == FET && s.ratio > 15.0)   // FET con el 20: ajustado a la rejilla de armonicos 2 a 5 del 1176 (50 Hz - 5 kHz, -30..-3 dBFS): error medio 0.8 dB rms, antes 12 dB
+    if (s.fetAll) return s.mode == FETB ? FetDist { 11.876, 112.70, 0.05013, 0.9501, 0.0, false, -28.7, 2.3 } : FetDist { 8.162, 119.2, 0.04488, 1.0766, 0.0, false, -23.4, 4.0 };   // puerta por nivel tambien en ALL: los originales distorsionan menos con poca entrada (FET: -11 dB a -30 dBFS, -3.5 a -24; FET B: -3.5 a -30)
+    if (s.mode == FET && s.ratio > 15.0)   // FET con el 20: ajustado a la rejilla de armonicos 2 a 5 del original (50 Hz - 5 kHz, -30..-3 dBFS): error medio 0.8 dB rms, antes 12 dB
         return FetDist { 51.75054, 15.98605, 3.03409, 1.12421, 8.4209, true, -26.108, 4.26103 };
     return s.mode == FETB ? FetDist { 36.125, 5.6396, 0.07331, 0.7962, 1.7063, true, -21.769, 3.8417 } : FetDist { 46.139, 6.3358, 0.06991, 1.0997, 8.3416, true, -26.108, 2.9563 };
 }
@@ -553,7 +553,7 @@ inline double gainReductionDb (double x, const Settings& s) noexcept
     }
     double R = std::max (1.0, s.ratio);
     const double vcaU = (s.mode == VCA && s.ratio < 7.0) ? std::clamp (std::log (std::max (s.attackMs, 10.0) / 10.0) / std::log (3.0), 0.0, 1.0) : 0.0;   // boton 4 con ataque lento: la pendiente del original baja (medido con ataque 30 ms: ~2.56:1)
-    if (s.mode == VCA) R = s.ratio < 3.0 ? 2.0 - 0.231 * vcaU : (s.ratio < 7.0 ? 3.06 + vcaU * (2.56 - 3.06) : 6.91);   // medido en el SSL G de Waves: pendiente efectiva de los botones 2/4/10
+    if (s.mode == VCA) R = s.ratio < 3.0 ? 2.0 - 0.231 * vcaU : (s.ratio < 7.0 ? 3.06 + vcaU * (2.56 - 3.06) : 6.91);   // medido en el original de referencia: pendiente efectiva de los botones 2/4/10
     if (s.mode == FETB)
     {   // medido en el Rev A con rampa de 1 kHz: la pendiente efectiva de los botones 4/8/12/20 es ~5.7/10/15.4/31:1
         static const double bx[] = { 4.0, 8.0, 12.0, 20.0 }, by[] = { 5.7, 10.05, 15.4, 31.0 };
@@ -572,7 +572,7 @@ inline double gainReductionDb (double x, const Settings& s) noexcept
     if (s.mode == FET || s.mode == FETB)
     {   // FET medido (LN y Rev A): al subir el boton de ratio (4/8/12/20) el umbral efectivo sube ~0/2.9/3.8/5.3 dB
         static const double rx[] = { 4.0, 8.0, 12.0, 20.0 }, ry[] = { 0.0, 2.9, 3.8, 5.3 };
-        static const double bry[] = { -2.39, 0.47, 1.06, 2.70 };   // Rev A: umbral efectivo segun el boton de ratio (con las pendientes de arriba); 12 y 20 bajados 3 dB tras medir la salida real en tiempo real (Input 10, Output 31.1)
+        static const double bry[] = { -2.39, 0.47, 1.06, 2.70 };   // FET B: umbral efectivo segun el boton de ratio (con las pendientes de arriba); 12 y 20 bajados 3 dB tras medir la salida real en tiempo real (Input 10, Output 31.1)
         thr += s.fetAll ? (s.mode == FETB ? -4.33 : 1.14) : logTable (std::max (1.0, s.ratio), rx, s.mode == FETB ? bry : ry, 4);   // ALL: umbral mas bajo que el 20 (medido)
     }
     const double W = effectiveKnee (s), over = x - thr;
@@ -583,7 +583,7 @@ inline double gainReductionDb (double x, const Settings& s) noexcept
     else                                  out = thr + over / R;
     double gr = x - out;
     if (s.mode == VCA && s.ratio < 3.0 && vcaU > 0.0)
-    {   // medido en el SSL G (2:1, ataque 30 ms, release 1.2 s, umbrales +9/0/-5/-12): al bajar el umbral el original comprime cada vez mas
+    {   // medido en el original de referencia (2:1, ataque 30 ms, release 1.2 s, umbrales +9/0/-5/-12): al bajar el umbral el original comprime cada vez mas
         // (pendiente efectiva ~1.75 -> 2.7:1 y rodilla ~14 -> 37 dB); umbral efectivo, pendiente y rodilla en funcion del mando (cuadraticas ajustadas)
         const double k = std::clamp (s.thr, -15.0, 15.0);
         const double t2 = -29.552 + k * (1.2327 + k * 0.006749), r2 = std::max (1.05, 1.9283 + k * (-0.03956 + k * 0.0022056)), w2 = std::max (0.5, 17.585 + k * (-0.89878 + k * 0.059785));
