@@ -351,10 +351,10 @@ inline FetDist fetDistFor (const Settings& s) noexcept
     if (s.mode == FET && s.ratio > 15.0)   // FET con el 20: ajustado a la rejilla de armonicos 2 a 5 del original (50 Hz - 5 kHz, -30..-3 dBFS) con las capturas de Input 21 / Output 46.57 (error 1.9 dB rms, antes 3.5)
         return FetDist { 51.822, 80.0, 57.952, 1.1488, 0.844, true, 14.919, 1.2565 };   // puerta por nivel mas dura y g0 bajo: a -30 dBFS tras un tono fuerte quedaba reduccion de ganancia residual del balistico y se modulaba (100 Hz: H2 -42 dBc frente a -65 del original); ajustado con la secuencia completa de tonos (los 4 rangos bajos de -30 a -24)
     if (s.mode == FETB && s.ratio > 15.0)   // FET B con el 20: igual, con Input 22 / Output 48 (error 1.3 dB rms, antes 3.6); el Output llega a 48, unos 6 dB menos que el original
-        return FetDist { 27.411, 10.067, 0.071784, 0.85052, 4.5539, true, -21.806, 6.0785 };
+        return FetDist { 27.411, 60.0, 0.071784, 0.85052, 4.5539, true, -21.806, 6.0785 };
     if (s.mode == FETB)   // FET B con 4/8/12: en los kicks sobraban +3.5/+2.8/+1.7 dB entre 640 y 2560 Hz frente al original; menos distorsion por modulacion (0.50 en 4, 0.60 en 12), a costa de ~2.5-3 dB menos de armonicos 2 a 5 en tonos
-        return FetDist { 36.125, 5.6396, 0.07331, 0.50 + (std::clamp (s.ratio, 4.0, 12.0) - 4.0) * 0.0125, 1.7063, true, -21.769, 3.8417 };
-    return s.mode == FETB ? FetDist { 36.125, 5.6396, 0.07331, 0.7962, 1.7063, true, -21.769, 3.8417 } : FetDist { 46.139, 6.3358, 0.06991, 1.0997, 8.3416, true, -26.108, 2.9563 };
+        return FetDist { 36.125, 15.0, 0.07331, 0.50 + (std::clamp (s.ratio, 4.0, 12.0) - 4.0) * 0.0125, 1.7063, true, -21.769, 3.8417 };
+    return s.mode == FETB ? FetDist { 36.125, 15.0, 0.07331, 0.7962, 1.7063, true, -21.769, 3.8417 } : FetDist { 46.139, 15.0, 0.06991, 1.0997, 8.3416, true, -26.108, 2.9563 };
 }
 struct FetColor { double c1, c2, c3, ripK, asym; };
 inline bool fetHigh (const Settings& s) noexcept { return (s.mode == FET || s.mode == FETB) && (s.fetAll || s.ratio > 15.0); }
