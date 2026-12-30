@@ -36,6 +36,9 @@ public:
     void setStateInformation (const void*, int) override;
 
     titq::BandSettings readBandSettings (int band, int page = 0) const;
+    struct BandPtrs { std::atomic<float> *used = nullptr, *on = nullptr, *type = nullptr, *freq = nullptr, *gain = nullptr, *q = nullptr, *slope = nullptr; };
+    std::atomic<float>* lsnPtr[4] { nullptr, nullptr, nullptr, nullptr };
+    std::array<std::array<BandPtrs, titc::kNumBands>, titc::kNumPages> bandPtrs {};   // punteros a los parametros de cada banda (se buscan una vez: buscarlos por nombre en cada bloque de 32 muestras hacia lenta la exportacion)
     titc::Settings readSettings() const;          // ajustes efectivos (ya acotados a lo que permite cada modo); los usa tambien el grafico de rodilla
 
     juce::AudioProcessorValueTreeState apvts;

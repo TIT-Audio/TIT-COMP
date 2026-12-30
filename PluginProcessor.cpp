@@ -11,6 +11,16 @@ TitCompProcessor::TitCompProcessor()
                           .withInput  ("Sidechain", juce::AudioChannelSet::stereo(), false)),
       apvts (*this, nullptr, "TITCOMP", createLayout())
 {
+    for (int pg = 0; pg < titc::kNumPages; ++pg)
+        for (int b = 0; b < titc::kNumBands; ++b)
+        {
+            auto& p = bandPtrs[(size_t) pg][(size_t) b];
+            p.used = apvts.getRawParameterValue (pidp (pg, b, "used")); p.on = apvts.getRawParameterValue (pidp (pg, b, "on"));
+            p.type = apvts.getRawParameterValue (pidp (pg, b, "type")); p.freq = apvts.getRawParameterValue (pidp (pg, b, "freq"));
+            p.gain = apvts.getRawParameterValue (pidp (pg, b, "gain")); p.q = apvts.getRawParameterValue (pidp (pg, b, "q"));
+            p.slope = apvts.getRawParameterValue (pidp (pg, b, "slope"));
+        }
+    lsnPtr[0] = apvts.getRawParameterValue ("lsn_l"); lsnPtr[1] = apvts.getRawParameterValue ("lsn_r"); lsnPtr[2] = apvts.getRawParameterValue ("lsn_m"); lsnPtr[3] = apvts.getRawParameterValue ("lsn_s");
     const auto def = defaultPresetFile();   // preset por defecto del usuario (si lo guardo)
     if (def.existsAsFile())
         if (auto xml = juce::XmlDocument::parse (def))
@@ -25,13 +35,14 @@ static float P (const juce::AudioProcessorValueTreeState& a, const char* id)
 
 titq::BandSettings TitCompProcessor::readBandSettings (int b, int page) const
 {
+    const auto& p = bandPtrs[(size_t) juce::jlimit (0, titc::kNumPages - 1, page)][(size_t) juce::jlimit (0, titc::kNumBands - 1, b)];
     titq::BandSettings s;
-    s.on = apvts.getRawParameterValue (pidp (page, b, "used"))->load() > 0.5f && apvts.getRawParameterValue (pidp (page, b, "on"))->load() > 0.5f;
-    s.type = juce::jlimit (0, (int) typeNames().size() - 1, (int) std::lround (apvts.getRawParameterValue (pidp (page, b, "type"))->load()));
-    s.freq = apvts.getRawParameterValue (pidp (page, b, "freq"))->load();
-    s.gain = apvts.getRawParameterValue (pidp (page, b, "gain"))->load();
-    s.q    = apvts.getRawParameterValue (pidp (page, b, "q"))->load();
-    s.slope = apvts.getRawParameterValue (pidp (page, b, "slope"))->load();
+    s.on = p.used->load() > 0.5f && p.on->load() > 0.5f;
+    s.type = juce::jlimit (0, (int) typeNames().size() - 1, (int) std::lround (p.type->load()));
+    s.freq = p.freq->load();
+    s.gain = p.gain->load();
+    s.q    = p.q->load();
+    s.slope = p.slope->load();
     return s;
 }
 
@@ -160,7 +171,7 @@ void TitCompProcessor::processCore (juce::dsp::AudioBlock<float>& m, juce::dsp::
     {
         auto pageActive = [this] (int pg) { for (auto& rt : bands[(size_t) pg]) if (rt.active) return true; return false; };
         const bool aSt = pageActive (0), aL = pageActive (1), aR = pageActive (2), aM = pageActive (3), aS = pageActive (4);
-        int lsn = P (apvts, "lsn_l") > 0.5f ? 1 : P (apvts, "lsn_r") > 0.5f ? 2 : P (apvts, "lsn_m") > 0.5f ? 3 : P (apvts, "lsn_s") > 0.5f ? 4 : 0;
+        int lsn = lsnPtr[0]->load() > 0.5f ? 1 : lsnPtr[1]->load() > 0.5f ? 2 : lsnPtr[2]->load() > 0.5f ? 3 : lsnPtr[3]->load() > 0.5f ? 4 : 0;
         if (lsn == 2 && numCh < 2) lsn = 0;
         if ((lsn == 3 || lsn == 4) && numCh < 2 && lsn == 4) lsn = 0;
         if (n > (int) lsnBuf.size()) lsn = 0;
