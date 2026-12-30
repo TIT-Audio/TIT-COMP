@@ -279,6 +279,17 @@ inline void derive (Settings& s) noexcept
             static const double px[] = { 0.0, 25.0, 50.0, 75.0, 100.0 }, py[] = { 0.0, -9.3, -22.1, -37.3, -45.3 };   // umbral (dBFS de pico de un seno) con el mando Peak Reduction en 0/25/50/75/100 (medido con rampa de niveles, Compress)
             const double x = std::clamp (s.pr, 0.0, 100.0); int i = 1; while (x > px[i]) ++i;
             s.thr = py[i - 1] + (x - px[i - 1]) / (px[i] - px[i - 1]) * (py[i] - py[i - 1]);
+            if (! s.optLimit)
+            {   // Compress: umbral, ratio y rodilla por posicion del Peak Reduction, ajustados midiendo la salida real del plugin contra el original (PR 0/10/25/37.7/53.9, Gain 37.6-38.3);
+                // con 0 y 10 el original no comprime (solo satura); 75 y 100 sin medir con este metodo (mismo desplazamiento que 53.9)
+                static const double cx[] = { 0.0, 10.0, 25.0, 37.7, 53.9, 75.0, 100.0 }, ct[] = { 20.0, 20.0, -7.57, -13.10, -19.85, -33.4, -41.4 },
+                                    cr[] = { 2.0, 2.0, 2.34, 2.60, 2.76, 2.76, 2.76 }, cw[] = { 8.2, 8.2, 8.21, 8.79, 9.64, 9.64, 9.64 };
+                int j = 1; while (j < 6 && x > cx[j]) ++j;
+                const double f = (x - cx[j - 1]) / (cx[j] - cx[j - 1]);
+                s.thr = ct[j - 1] + f * (ct[j] - ct[j - 1]);
+                s.ratio = cr[j - 1] + f * (cr[j] - cr[j - 1]);
+                s.knee = cw[j - 1] + f * (cw[j] - cw[j - 1]);
+            }
             if (s.optLimit)
             {   // Limit: curva propia por posicion del Peak Reduction (medida en 0/5/25/50/75/100, tonos de 1 kHz; con 75 y 100 casi limita en seco); ataque y release iguales a Compress.
                 // Por posicion: umbral, pendiente (1 - 1/ratio) y rodilla; entre puntos se interpola
@@ -375,7 +386,7 @@ inline double colorPost (const Settings& s, double y) noexcept
         case DXX:  return y + 0.0043 * y * y - 0.026 * y * y * y;   // 3er armónico -71 dB (1 y 5 kHz); a 100 Hz el -47 dB sale de la modulación de ganancia del detector
         case SL:   return y - 0.0065 * y * y * y;                    // 3er armónico -62 dB con la salida a -3 dBFS (solo etapa analógica, igual en todas las frecuencias)
         case OPTO: { const double v = y + 0.0223 * y * y;   // etapa de valvula (medido en el LA-2A comprimiendo, 100 Hz / 1 kHz / 5 kHz a -30..0 dBFS): 2o armonico -46..-52 dB y 3o que sube ~2.6 dB por dB hasta -37..-43 dB; sin dependencia de la frecuencia
-                     return v / std::pow (1.0 + std::pow (std::abs (v) / 1.245, 2.41), 1.0 / 2.41); }   // saturacion suave referida a la salida
+                     return v / std::pow (1.0 + std::pow (std::abs (v) / 1.616, 5.836), 1.0 / 5.836); }   // saturacion suave referida a la salida (medida: la salida limita cerca de +6.7 dBFS, -1.2 dB con pico de salida a +5.6 dBFS)
         default:   return y;
     }
 }
