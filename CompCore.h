@@ -281,10 +281,10 @@ inline void derive (Settings& s) noexcept
             s.thr = py[i - 1] + (x - px[i - 1]) / (px[i] - px[i - 1]) * (py[i] - py[i - 1]);
             if (! s.optLimit)
             {   // Compress: umbral, ratio y rodilla por posicion del Peak Reduction, ajustados midiendo la salida real del plugin contra el original (PR 0/10/25/37.7/53.9, Gain 37.6-38.3);
-                // con 0 y 10 el original no comprime (solo satura); 75 y 100 sin medir con este metodo (mismo desplazamiento que 53.9)
-                static const double cx[] = { 0.0, 10.0, 25.0, 37.7, 53.9, 75.0, 100.0 }, ct[] = { 20.0, 20.0, -7.57, -13.10, -19.85, -33.4, -41.4 },
-                                    cr[] = { 2.0, 2.0, 2.34, 2.60, 2.76, 2.76, 2.76 }, cw[] = { 8.2, 8.2, 8.21, 8.79, 9.64, 9.64, 9.64 };
-                int j = 1; while (j < 6 && x > cx[j]) ++j;
+                // con 0 y 10 el original no comprime (solo satura); 62.6/74.5/87.3/100 medidos exportando offline con el original activo (Gain 37.9)
+                static const double cx[] = { 0.0, 10.0, 25.0, 37.7, 53.9, 62.6, 74.5, 87.3, 100.0 }, ct[] = { 20.0, 20.0, -7.57, -13.10, -19.85, -21.80, -25.36, -36.09, -44.64 },
+                                    cr[] = { 2.0, 2.0, 2.34, 2.60, 2.76, 4.88, 4.93, 4.62, 4.35 }, cw[] = { 8.2, 8.2, 8.21, 8.79, 9.64, 7.08, 7.62, 5.91, 9.00 };
+                int j = 1; while (j < 8 && x > cx[j]) ++j;
                 const double f = (x - cx[j - 1]) / (cx[j] - cx[j - 1]);
                 s.thr = ct[j - 1] + f * (ct[j] - ct[j - 1]);
                 s.ratio = cr[j - 1] + f * (cr[j] - cr[j - 1]);
