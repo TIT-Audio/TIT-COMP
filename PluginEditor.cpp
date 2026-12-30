@@ -279,7 +279,7 @@ void TitCompEditor::setPage (int p)
         eqLsnAtt = std::make_unique<ButtonAtt> (proc.apvts, lid[page], eqLsnBtn);
     }
     else eqLsnBtn.setToggleState (false, juce::dontSendNotification);
-    eqLsnBtn.setEnabled (page > 0); eqLsnBtn.setAlpha (page > 0 ? 1.0f : 0.3f);
+    eqLsnBtn.setEnabled (page > 0); eqLsnBtn.setVisible (page > 0);   // sin uso desaparece (no se atenua)
     int b = 0;
     for (int i = 0; i < titc::kNumBands; ++i) if (isBandUsed (i)) { b = i; break; }
     selectBand (b);
@@ -290,18 +290,19 @@ void TitCompEditor::updateEnabledStates()
     const bool used = isBandUsed (selected);
     const int type = (int) std::lround (proc.apvts.getRawParameterValue (pid (selected, "type"))->load());
     const bool isCut = (type == titq::LowCut || type == titq::HighCut);
-    auto en = [] (juce::Component& c, bool e) { c.setEnabled (e); c.setAlpha (e ? 1.0f : 0.28f); };
+    auto en = [] (juce::Component& c, bool e) { c.setEnabled (e); c.setVisible (e); };   // lo que no se usa desaparece (no se atenua)
+    auto enK = [&en] (Knob& k, bool e) { en (k.s, e); en (k.l, e); };
 
     en (typeBox, used); en (onBtn, used); en (deleteBtn, used);
-    en (knobs[kFreq].s, used);
-    en (knobs[kGain].s, used && ! isCut);
-    en (knobs[kQ].s,    used && (type == titq::Bell || type == titq::LowShelf || type == titq::HighShelf || type == titq::TiltShelf));
-    en (knobs[kSlope].s, used && (type == titq::LowShelf || type == titq::HighShelf || isCut));
+    enK (knobs[kFreq], used);
+    enK (knobs[kGain], used && ! isCut);
+    enK (knobs[kQ],    used && (type == titq::Bell || type == titq::LowShelf || type == titq::HighShelf || type == titq::TiltShelf));
+    enK (knobs[kSlope], used && (type == titq::LowShelf || type == titq::HighShelf || isCut));
 
     const bool extSel = proc.apvts.getRawParameterValue ("scsrc")->load() > 0.5f;
     scWarn.setVisible (extSel && ! proc.extScActive.load());
     for (int b = 0; b < titc::kNumBands; ++b)
-        bandButtons[(size_t) b].setAlpha (isBandUsed (b) ? 1.0f : 0.45f);
+        bandButtons[(size_t) b].setVisible (isBandUsed (b));   // las bandas sin crear no se ven; se crean haciendo clic en el grafico
 }
 
 bool TitCompEditor::isBandUsed (int b) const { return proc.apvts.getRawParameterValue (pid (b, "used"))->load() > 0.5f; }
