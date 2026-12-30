@@ -271,7 +271,8 @@ inline void derive (Settings& s) noexcept
             static const double ix[] = { 0.0, 12.0, 28.0, 36.0, 48.0 }, iy[] = { -60.0, -42.0, -30.0, -14.2, -2.0 };
             const double x = 48.0 - std::clamp (s.fin, 0.0, 48.0); int i = 1; while (x > ix[i]) ++i;   // Input: derecha = mas entrada = mas compresion
             s.thr = iy[i - 1] + (x - ix[i - 1]) / (ix[i] - ix[i - 1]) * (iy[i] - iy[i - 1]);
-            s.makeupDb = (s.fout - 29.0) * 0.834 + (s.fetAll ? (s.mode == FETB ? 0.8 : 1.2) : 0.0); break;   // Output: derecha = mas nivel; ALL sube la ganancia lineal ~1.2 dB (FET) / ~0.8 dB (FET B), medido
+            s.makeupDb = (s.fout - 29.0) * 0.834 + (s.fetAll ? (s.mode == FETB ? 0.8 : 1.2) : 0.0) + (s.mode == FETB ? 0.5 * std::max (0.0, std::min (s.fout, 48.0) - 38.5) : 0.0); break;   // FET B: a partir de Output 38.5 la ganancia sube mas deprisa (+4.75 dB a tope): con ALL y voz el original llega unos 5 dB mas alto que el Output 48 de antes (ajuste sin tope: Output 53.7)
+   // Output: derecha = mas nivel; ALL sube la ganancia lineal ~1.2 dB (FET) / ~0.8 dB (FET B), medido
         }
         case OPTO:
         {   // opto: Peak Reduction (medido en 0/25/50/75/100; en 0 casi no comprime) y Gain independiente de la detección:
