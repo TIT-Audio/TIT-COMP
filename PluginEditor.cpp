@@ -469,8 +469,12 @@ void TitCompEditor::configureSlots (int mode)
         {   // recorrido de la ruleta = rango real del original en cada modo
             const juce::String id (sp.id);
             k.s.lo = k.s.hi = -1.0;
-            k.s.detent = (mode == VCA && id == "ratio") ? 1 : (mode == AP && id == "apratio") ? 2 : 0;
-            k.s.setMouseDragSensitivity (k.s.detent != 0 ? 250 : 600);   // los mandos con pasos fijos se mueven mas rapido
+            k.s.detent = (mode == AP && id == "apratio") ? 2 : 0;
+            k.s.steps.clear();
+            if (mode == VCA)       { if (id == "attack") k.s.steps = { 0.1, 0.3, 1.0, 3.0, 10.0, 30.0 };  if (id == "release") k.s.steps = { 100.0, 300.0, 600.0, 1200.0 };  if (id == "ratio") k.s.steps = { 2.0, 4.0, 10.0 }; }
+            else if ((mode == FET || mode == FETB) && id == "ratio") k.s.steps = { 4.0, 8.0, 12.0, 20.0 };
+            else if (mode == VARI && id == "release") k.s.steps = { 100.0, 200.0, 800.0, 1100.0, 1500.0, 2500.0 };
+            k.s.setMouseDragSensitivity ((k.s.detent != 0 || ! k.s.steps.empty()) ? 250 : 600);   // los mandos con pasos fijos se mueven mas rapido
             if (mode == VCA)       { if (id == "attack") { k.s.lo = 0.1;  k.s.hi = 30.0; }  if (id == "release") { k.s.lo = 100.0; k.s.hi = 1200.0; }  if (id == "ratio") { k.s.lo = 2.0; k.s.hi = 10.0; }  if (id == "thr") { k.s.lo = -15.0; k.s.hi = 15.0; } }
             else if (mode == FET || mode == FETB) { if (id == "attack") { k.s.lo = 0.02; k.s.hi = 0.8; }  if (id == "release") { k.s.lo = 50.0; k.s.hi = 1100.0; }  if (id == "ratio") { k.s.lo = 4.0; k.s.hi = 20.0; } }
             else if (mode == DXX) { if (id == "thr") { k.s.lo = -58.3; k.s.hi = -8.7; }  if (id == "out") { k.s.lo = -20.0; k.s.hi = 20.0; } }
