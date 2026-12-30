@@ -84,7 +84,7 @@ void TitCompProcessor::prepareToPlay (double sampleRate, int)
     for (auto& b : bal) b.reset();
     optLpL = { 0.0, 0.0 }; optLpH = { 0.0, 0.0 }; optX1 = { 0.0, 0.0 };
     for (auto& c : colorTimbre) c.reset();
-    det = { 0.0, 0.0 }; slRip = { 0.0, 0.0 }; opRip = { 0.0, 0.0 }; opRip2 = { 0.0, 0.0 }; opRipS = { 0.0, 0.0 }; xLp = { 0.0, 0.0 }; allPk = { 0.0, 0.0 }; allLp = { 0.0, 0.0 };
+    det = { 0.0, 0.0 }; slRip = { 0.0, 0.0 }; opRip = { 0.0, 0.0 }; opRip2 = { 0.0, 0.0 }; opRipS = { 0.0, 0.0 }; xLp = { 0.0, 0.0 }; allPk = { 0.0, 0.0 }; allLp = { 0.0, 0.0 }; onPk = { 0.0, 0.0 }; onF = { -90.0, -90.0 }; onS = { -90.0, -90.0 };
     for (auto& pe : peakEst) pe.reset();
     scBuf.setSize (2, kChunk);
     for (auto& v : dryRing) v.assign (kRing, 0.f);
@@ -230,6 +230,7 @@ void TitCompProcessor::processCore (juce::dsp::AudioBlock<float>& m, juce::dsp::
     const double allRelA = std::exp (-1.0 / (fd.relMs * 1.0e-3 * osFs));
     const double allLpA  = std::exp (-1.0 / (fd.lpMs * 1.0e-3 * osFs));
     const double xLpA = std::exp (-1.0 / (1.0e-3 * osFs));
+    const double onA1 = std::exp (-1.0 / (10.0e-3 * osFs)), onA2 = std::exp (-1.0 / (0.2e-3 * osFs)), onAF = std::exp (-1.0 / (0.05e-3 * osFs));   // reduccion rapida de arranque (FET / FET B, sin ALL)
     const double xLpB = std::exp (-2.0 * 3.14159265358979 * 61.4 / osFs);
     const double slRipA = 1.0 - std::exp (-1.0 / (0.1e-3 * osFs));
 
@@ -289,6 +290,15 @@ void TitCompProcessor::processCore (juce::dsp::AudioBlock<float>& m, juce::dsp::
                 double dv = grp - allLp[(size_t) ch];
                 { const double cl = s.mode == FETB ? 3.0 : 2.0; dv = std::clamp (dv, -cl, cl); }   // solo el rizado del pico (FET <2 dB, FET B <3 dB; con tonos no cambia los armonicos); con una subida de nivel (ataque de un bombo, voz) la diferencia con la media de ~120 ms sumaba hasta 8-20 dB de reduccion durante 100-200 ms y el sonido se hundia o se comia el transitorio
                 e += fd.gain * fac * gate * dv;
+                if (! s.fetAll)
+                {   // arranque del golpe (bombo): el original aplasta el click inicial 4-6 dB en el primer milisegundo; la diferencia entre el pico (50 us) y su media de 0.2 ms, por encima de 3 dB (los tonos estables no pasan: sin cambio en los armonicos), suma reduccion durante ~1 ms. Medido con bombos en el 1176 FET y Rev A: error de forma del transitorio 1.5-2.8 dB -> 0.8-1.5 dB
+                    onPk[(size_t) ch] = std::max (std::abs (px), onPk[(size_t) ch] * onA1);
+                    const double lq = 20.0 * std::log10 (onPk[(size_t) ch] + 1.0e-9);
+                    onF[(size_t) ch] = onAF * onF[(size_t) ch] + (1.0 - onAF) * lq;
+                    onS[(size_t) ch] = onA2 * onS[(size_t) ch] + (1.0 - onA2) * lq;
+                    const double d2 = std::clamp (onF[(size_t) ch] - onS[(size_t) ch] - 3.0, 0.0, 12.0);
+                    e += 1.2 * d2 / (1.0 + std::exp (-(lq + 30.0) / 3.0));
+                }
             }
             else if (s.mode == OPTO || s.mode == VCA || s.mode == AP || s.mode == FET || s.mode == FETB)
             {   // detector rapido que deja pasar parte de la reduccion instantanea (3er armonico al comprimir): OPTO 0.3 ms/6 % (-37 / -50 / -60 dB a 100 Hz / 1 kHz / 5 kHz), VCA 1 ms/15 % (-35 / -53 / -66 dB a nivel medio), AP 2 polos de 1.5 ms/2 % (-53 / -92 / -117 dB), FET/FET B 1 ms/3 % (-47 / -66 / -78 dB a 100 Hz / 1 kHz / 5 kHz)
