@@ -581,7 +581,20 @@ inline double gainReductionDb (double x, const Settings& s) noexcept
     else if (2.0 * over < -W)             out = x;
     else if (2.0 * std::abs (over) <= W)  out = x + (1.0 / R - 1.0) * (over + 0.5 * W) * (over + 0.5 * W) / (2.0 * W);
     else                                  out = thr + over / R;
-    return std::clamp (x - out, 0.0, std::max (0.0, s.range));
+    double gr = x - out;
+    if (s.mode == VCA && s.ratio < 3.0 && vcaU > 0.0)
+    {   // medido en el SSL G (2:1, ataque 30 ms, release 1.2 s, umbrales +9/0/-5/-12): al bajar el umbral el original comprime cada vez mas
+        // (pendiente efectiva ~1.75 -> 2.7:1 y rodilla ~14 -> 37 dB); umbral efectivo, pendiente y rodilla en funcion del mando (cuadraticas ajustadas)
+        const double k = std::clamp (s.thr, -15.0, 15.0);
+        const double t2 = -29.552 + k * (1.2327 + k * 0.006749), r2 = std::max (1.05, 1.9283 + k * (-0.03956 + k * 0.0022056)), w2 = std::max (0.5, 17.585 + k * (-0.89878 + k * 0.059785));
+        const double o2 = x - t2;
+        double g2;
+        if (2.0 * o2 < -w2)                     g2 = 0.0;
+        else if (2.0 * std::abs (o2) <= w2)     g2 = (1.0 - 1.0 / r2) * (o2 + 0.5 * w2) * (o2 + 0.5 * w2) / (2.0 * w2);
+        else                                    g2 = o2 * (1.0 - 1.0 / r2);
+        gr = (1.0 - vcaU) * gr + vcaU * g2;   // con ataque rapido (<=10 ms) queda el modelo anterior; con 30 ms, el nuevo
+    }
+    return std::clamp (gr, 0.0, std::max (0.0, s.range));
 }
 
 // TUBE TIT: el detector del original no es plano en frecuencia (medido con tonos de 100 Hz a 18 kHz y con musica): comprime mas con graves (~+2 a +4 dB de reduccion a 100 Hz) y algo menos en agudos
