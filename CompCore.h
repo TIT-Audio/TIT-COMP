@@ -269,10 +269,11 @@ inline void derive (Settings& s) noexcept
         case FETB:
         {   // FET: Input 0..48 (atenuación; más bajo = más compresión) y Output 0..48 (más bajo = más fuerte, ~0.83 dB por unidad)
             static const double ix[] = { 0.0, 12.0, 28.0, 36.0, 48.0 }, iy[] = { -60.0, -42.0, -30.0, -14.2, -2.0 };
-            const double x = 48.0 - std::clamp (s.fin, 0.0, 48.0); int i = 1; while (x > ix[i]) ++i;   // Input: derecha = mas entrada = mas compresion
-            s.thr = iy[i - 1] + (x - ix[i - 1]) / (ix[i] - ix[i - 1]) * (iy[i] - iy[i - 1]);
-            s.makeupDb = (s.fout - 29.0) * 0.834 + (s.fetAll ? (s.mode == FETB ? 0.8 : 1.2) : 0.0) + (s.mode == FETB ? 0.5 * std::max (0.0, std::min (s.fout, 48.0) - 38.5) : 0.0); break;   // FET B: a partir de Output 38.5 la ganancia sube mas deprisa (+4.75 dB a tope): con ALL y voz el original llega unos 5 dB mas alto que el Output 48 de antes (ajuste sin tope: Output 53.7)
-   // Output: derecha = mas nivel; ALL sube la ganancia lineal ~1.2 dB (FET) / ~0.8 dB (FET B), medido
+            auto thrOf = [&] (double fin) { const double xx = 48.0 - std::clamp (fin, 0.0, 48.0); int k = 1; while (xx > ix[k]) ++k; return iy[k - 1] + (xx - ix[k - 1]) / (ix[k] - ix[k - 1]) * (iy[k] - iy[k - 1]); };
+            s.thr = thrOf (s.fin);   // Input: derecha = mas entrada = mas compresion
+            // como en el 1176 real, el Input tambien sube la ganancia de entrada: al darle mas Input comprime mas pero la salida SUBE (antes bajaba). Referencia: Input 13.3 (Rev A, kicks); en la voz con ALL ajusta con Output ~38 en vez de 54
+            const double inGain = thrOf (s.mode == FETB ? 13.3 : 13.0) - s.thr;
+            s.makeupDb = (s.fout - 29.0) * 0.834 + (s.fetAll ? (s.mode == FETB ? 0.8 : 1.2) : 0.0) + inGain; break;   // Output: derecha = mas nivel (~0.83 dB por unidad); ALL sube la ganancia ~1.2 dB (FET) / ~0.8 dB (FET B), medido
         }
         case OPTO:
         {   // opto: Peak Reduction (medido en 0/25/50/75/100; en 0 casi no comprime) y Gain independiente de la detección:
