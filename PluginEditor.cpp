@@ -790,17 +790,6 @@ void TitCompEditor::paintKnee (juce::Graphics& g)
         g.reduceClipRegion (kneeArea().toNearestInt());
         g.setColour (juce::Colours::white); g.fillEllipse (live.x - 4.f * s, live.y - 4.f * s, 8.f * s, 8.f * s);
     }
-    {   // DEPURACION (temporal, solo prueba-medidas): valores crudos de los parametros y los que lee el nucleo tras constrain/derive
-        auto rv = [this] (const char* id) { return (double) proc.apvts.getRawParameterValue (id)->load(); };
-        const auto c = proc.readSettings();
-        const juce::String t = "RAW thr " + juce::String (rv ("thr"), 2) + " rat " + juce::String (rv ("ratio"), 2) + " atk " + juce::String (rv ("attack"), 2) + " rel " + juce::String (rv ("release"), 1) + " out " + juce::String (rv ("out"), 2) + " mode " + juce::String (rv ("mode"), 0)
-                             + "  |  NUCLEO thr " + juce::String (c.thr, 2) + " rat " + juce::String (c.ratio, 2) + " atk " + juce::String (c.attackMs, 2) + " rel " + juce::String (c.releaseMs, 1) + " knee " + juce::String (c.knee, 2) + " mk " + juce::String (c.makeupDb, 2) + " rng " + juce::String (c.range, 1) + " mode " + juce::String (c.mode);
-        const auto r = kneeArea().toNearestInt().removeFromTop ((int) (14.f * s));
-        juce::Graphics::ScopedSaveState keep (g);
-        g.reduceClipRegion (kneeArea().toNearestInt());
-        g.setColour (juce::Colours::black.withAlpha (0.8f)); g.fillRect (r);
-        g.setColour (juce::Colours::yellow); g.setFont (9.f * s); g.drawText (t, r, juce::Justification::centredLeft, false);
-    }
 }
 
 // ---------- historial, deshacer/rehacer y A/B ----------
