@@ -572,7 +572,7 @@ inline double gainReductionDb (double x, const Settings& s) noexcept
     if (s.mode == FET || s.mode == FETB)
     {   // FET medido (LN y Rev A): al subir el boton de ratio (4/8/12/20) el umbral efectivo sube ~0/2.9/3.8/5.3 dB
         static const double rx[] = { 4.0, 8.0, 12.0, 20.0 }, ry[] = { 0.0, 2.9, 3.8, 5.3 };
-        static const double bry[] = { -2.39, 0.47, 4.06, 5.70 };   // Rev A: umbral efectivo segun el boton de ratio (con las pendientes de arriba)
+        static const double bry[] = { -2.39, 0.47, 1.06, 2.70 };   // Rev A: umbral efectivo segun el boton de ratio (con las pendientes de arriba); 12 y 20 bajados 3 dB tras medir la salida real en tiempo real (Input 10, Output 31.1)
         thr += s.fetAll ? (s.mode == FETB ? -4.33 : 1.14) : logTable (std::max (1.0, s.ratio), rx, s.mode == FETB ? bry : ry, 4);   // ALL: umbral mas bajo que el 20 (medido)
     }
     const double W = effectiveKnee (s), over = x - thr;
