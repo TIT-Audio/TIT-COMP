@@ -13,7 +13,7 @@ Each mode copies the *dynamic behaviour* (static curve, attack, release, memory)
 |---|---|
 | **Clean** | Transparent digital compressor, every control free. |
 | **VCA TIT** | Fast, punchy bus-style VCA compressor. Threshold, attack (0.1–30 ms), release (0.1–1.2 s, with Auto), ratio 2/4/10, make-up. Attack, release and ratio are stepped knobs that jump between the positions of the reference. With ratio 2:1 and a slow attack, the effective slope and knee follow the threshold as measured on the reference (checked at five thresholds; close, not identical). |
-| **FET TIT / FET TIT B** | Very fast FET-style compressors. Input, Output, Attack 1–7, Release 1–7, ratio 4/8/12/20 and an ALL button (all ratio buttons in). ALL has its own measured steep curve and the strong low-frequency harmonic distortion of that setting (measured against a classic FET reference; close, not identical). |
+| **FET TIT / FET TIT B** | Very fast FET-style compressors. Input, Output, Attack 1–7, Release 1–7, ratio 4/8/12/20 and an ALL button (all ratio buttons in). ALL has its own measured steep curve and the strong low-frequency harmonic distortion of that setting (measured against a classic FET reference; close, not identical). As on the original, Input also raises the input gain: more Input means more compression and more level. |
 | **TUBE TIT** | Optical compressor with a two-stage release. Peak Reduction and Gain. |
 | **FAIR TIT** | Variable-mu compressor. Input Gain, Threshold, Time Constant 1–6, Output, Mix. Starts with Input Gain at 0 and Time Constant 1. |
 | **TIT MU** | Mu-style compressor with its own sidechain filter, attack and recovery steps. |
